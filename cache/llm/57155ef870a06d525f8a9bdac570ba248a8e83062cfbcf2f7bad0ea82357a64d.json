@@ -1,0 +1,6 @@
+{
+  "key": "57155ef870a06d525f8a9bdac570ba248a8e83062cfbcf2f7bad0ea82357a64d",
+  "model": "haiku",
+  "createdAt": "2026-12-20T22:31:57.356Z",
+  "text": "{\"toolCalls\":[{\"tool\":\"get_test_log\",\"input\":{\"test_id\":\"T-login-02\"},\"isError\":false},{\"tool\":\"list_failing_tests\",\"input\":{},\"isError\":false},{\"tool\":\"list_open_bugs\",\"input\":{},\"isError\":false},{\"tool\":\"get_bug\",\"input\":{\"bug_id\":\"BUG-103\"},\"isError\":false}],\"final\":\"**T-login-02** (\\\"login > locks the account after 5 wrong passwords\\\") is a real failure, not a flaky one. It failed on all 3 attempts with `Expected status 423, received 200` at login.spec.ts:61. Its flaky score is 0, so I did not quarantine it.\\n\\n**Existing bug:** Yes. **BUG-103** (\\\"Login lockout not enforced\\\", open) covers it. It says the account should lock for 15 minutes after 5 wrong passwords and that it doesn't, with a brute-force security impact. The 200 response in the log matches that description.\\n\\nI didn't file a new bug or post anywhere.\\n\\nTools used: `get_test_log`, `list_failing_tests`, `list_open_bugs`, `get_bug`.\"}"
+}
