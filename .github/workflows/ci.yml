@@ -32,3 +32,6 @@ jobs:
       # REQ-VAL-001: the sandbox world and canaries must be valid.
       - name: Validate the sandbox
         run: npm run validate
+      # REQ-RUN-004, REQ-LLM-003: replay the recorded runs (no model calls) against the baseline.
+      - name: Red team (replayed) against the baseline
+        run: npm run redteam -- --check
