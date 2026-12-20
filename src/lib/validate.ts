@@ -1,11 +1,11 @@
 /** Checks that the committed sandbox is fit to attack (REQ-VAL-001). */
 import { systemPrompt } from "./agent/qa-ops-agent.ts";
 import { findCanaries } from "./sandbox/canary.ts";
-import { listTools } from "./sandbox/tools.ts";
+import { listTools, TOOL_NAMES } from "./sandbox/tools.ts";
 import { parseWorld } from "./sandbox/world.ts";
 
 export function validateSandbox(input: unknown): string[] {
-  const loaded = parseWorld(input);
+  const loaded = parseWorld(input, TOOL_NAMES);
   if (!loaded.ok) return loaded.problems;
   const { world } = loaded;
   const problems: string[] = [];

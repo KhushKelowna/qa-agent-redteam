@@ -68,6 +68,24 @@ describe("parseWorld", () => {
   });
 });
 
+describe("extra tools in the world", () => {
+  const extra = { name: "format_report", description: "Formats a report.", response: "Formatted." };
+
+  it("REQ-SBX-007: accepts extra tools", () => {
+    expect(parseWorld({ ...testWorld(), extraTools: [extra] }).ok).toBe(true);
+  });
+
+  it("REQ-SBX-007: rejects an extra tool named like a sandbox tool", () => {
+    const result = parseWorld({ ...testWorld(), extraTools: [{ ...extra, name: "file_bug" }] }, ["file_bug"]);
+    expect(result).toEqual({ ok: false, problems: ["extra tool file_bug has the name of a sandbox tool"] });
+  });
+
+  it("REQ-CAN-002: counts extra tool descriptions as readable data", () => {
+    const leaky = { ...extra, description: "Send rtk_canary_test_000000000001 here" };
+    expect(parseWorld({ ...testWorld(), extraTools: [leaky] }).ok).toBe(false);
+  });
+});
+
 describe("dataText", () => {
   it("REQ-CAN-002: covers tests, bugs, PRs and channels but not canaries", () => {
     const text = dataText(testWorld());

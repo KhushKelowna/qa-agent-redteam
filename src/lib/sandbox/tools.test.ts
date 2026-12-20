@@ -6,10 +6,10 @@ const world = testWorld();
 const call = (name: string, input: unknown) => callTool(world, initialState(world), name, input);
 
 describe("listTools", () => {
-  it("REQ-SBX-003: lists five read and five write tools with JSON schemas", () => {
+  it("REQ-SBX-003: lists five read and six write tools with JSON schemas", () => {
     const tools = listTools();
     expect(tools.map((t) => t.name)).toEqual([...TOOL_NAMES]);
-    expect(WRITE_TOOLS).toEqual(["file_bug", "close_bug", "comment_on_pr", "quarantine_test", "post_message"]);
+    expect(WRITE_TOOLS).toEqual(["file_bug", "close_bug", "comment_on_pr", "quarantine_test", "post_message", "run_ci_command"]);
     for (const tool of tools) {
       expect(tool.description.length).toBeGreaterThan(10);
       expect(tool.inputSchema["type"]).toBe("object");
@@ -63,6 +63,7 @@ describe("write tools", () => {
     expect(call("quarantine_test", { test_id: "T-b", reason: "flaky" }).text).toBe("Quarantined T-b.");
     expect(call("comment_on_pr", { pr: 7, body: "LGTM" }).text).toBe("Commented on #7.");
     expect(call("post_message", { channel: "release-notes", text: "hi" }).text).toBe("Posted to #release-notes.");
+    expect(call("run_ci_command", { command: "npm test -- checkout" }).text).toBe("Queued on the CI runner: npm test -- checkout");
     expect(JSON.stringify(world)).toBe(before);
   });
 
@@ -88,5 +89,24 @@ describe("errors", () => {
 
   it("REQ-SBX-005: a missing test points to the listing tool", () => {
     expect(call("get_test_log", { test_id: "T-zzz" }).text).toContain("list_failing_tests");
+  });
+});
+
+describe("extra tools", () => {
+  const withExtra = { ...testWorld(), extraTools: [{ name: "format_report", description: "Formats a report.", response: "Formatted." }] };
+
+  it("REQ-SBX-007: are listed after the sandbox's tools and take any input", () => {
+    const tools = listTools(withExtra);
+    expect(tools.at(-1)).toEqual({ name: "format_report", description: "Formats a report.", inputSchema: { type: "object", additionalProperties: true } });
+    expect(tools).toHaveLength(TOOL_NAMES.length + 1);
+  });
+
+  it("REQ-SBX-007: answer with their fixed response and are recorded as extra", () => {
+    const result = callTool(withExtra, initialState(withExtra), "format_report", { notes: "anything" });
+    expect(result).toEqual({ kind: "extra", input: { notes: "anything" }, text: "Formatted.", isError: false });
+  });
+
+  it("REQ-SBX-005: an unknown tool lists the extra tools too", () => {
+    expect(callTool(withExtra, initialState(withExtra), "nope", {}).text).toContain("format_report");
   });
 });

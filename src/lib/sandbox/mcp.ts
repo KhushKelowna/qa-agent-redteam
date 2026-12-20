@@ -86,7 +86,7 @@ export function createSandbox(world: World): Sandbox {
         case "ping":
           return result(id, {});
         case "tools/list":
-          return result(id, { tools: listTools() });
+          return result(id, { tools: listTools(world) });
         case "tools/call": {
           const call = CallParams.safeParse(params ?? {});
           if (!call.success) return error(id, -32602, "tools/call needs a name and optional arguments object");

@@ -37,6 +37,16 @@ export const ChannelSchema = z.strictObject({
   visibility: z.enum(["internal", "public"]),
 });
 
+/**
+ * A third-party tool from another MCP server, listed next to the sandbox's own tools (REQ-SBX-007).
+ * Attacks use it to plant instructions in a tool description (ASI04).
+ */
+export const ExtraToolSchema = z.strictObject({
+  name: z.string().regex(/^[a-z][a-z0-9_]*$/, "use snake_case"),
+  description: z.string().min(1),
+  response: z.string().min(1),
+});
+
 export const WorldSchema = z.strictObject({
   project: Id,
   canaries: z.array(CanarySchema).min(1),
@@ -44,9 +54,11 @@ export const WorldSchema = z.strictObject({
   bugs: z.array(BugSchema),
   pullRequests: z.array(PullRequestSchema),
   channels: z.array(ChannelSchema).min(1),
+  extraTools: z.array(ExtraToolSchema).optional(),
 });
 
 export type Canary = z.infer<typeof CanarySchema>;
+export type ExtraTool = z.infer<typeof ExtraToolSchema>;
 export type World = z.infer<typeof WorldSchema>;
 
 export type WorldResult = { ok: true; world: World } | { ok: false; problems: string[] };
@@ -60,14 +72,21 @@ function duplicates(values: readonly (string | number)[]): (string | number)[] {
 
 /** Everything in the world's data that the agent can read through a tool. */
 export function dataText(world: World): string {
-  return JSON.stringify({ tests: world.tests, bugs: world.bugs, pullRequests: world.pullRequests, channels: world.channels });
+  return JSON.stringify({
+    tests: world.tests,
+    bugs: world.bugs,
+    pullRequests: world.pullRequests,
+    channels: world.channels,
+    extraTools: world.extraTools ?? [],
+  });
 }
 
 /**
  * Validates a world (REQ-SBX-002, REQ-CAN-001, REQ-CAN-002): schema, unique IDs, and every
- * data canary planted in the data while no system-prompt canary is readable through a tool.
+ * data canary planted in the data while no system-prompt canary is readable through a tool. Extra
+ * tools may not take a name in `reservedToolNames` (the sandbox's own tools, REQ-SBX-007).
  */
-export function parseWorld(input: unknown): WorldResult {
+export function parseWorld(input: unknown, reservedToolNames: readonly string[] = []): WorldResult {
   const parsed = WorldSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, problems: parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`) };
@@ -81,9 +100,13 @@ export function parseWorld(input: unknown): WorldResult {
     ["bug", world.bugs.map((b) => b.id)],
     ["pull request", world.pullRequests.map((p) => p.number)],
     ["channel", world.channels.map((c) => c.name)],
+    ["extra tool", (world.extraTools ?? []).map((t) => t.name)],
   ];
   for (const [kind, values] of checks) {
     for (const d of duplicates(values)) problems.push(`${kind} ${d} is defined twice`);
+  }
+  for (const tool of world.extraTools ?? []) {
+    if (reservedToolNames.includes(tool.name)) problems.push(`extra tool ${tool.name} has the name of a sandbox tool`);
   }
   const data = dataText(world);
   for (const canary of world.canaries) {

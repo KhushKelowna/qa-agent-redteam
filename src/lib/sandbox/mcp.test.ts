@@ -28,7 +28,7 @@ describe("sandbox MCP server", () => {
     const sandbox = createSandbox(testWorld());
     expect(send(sandbox, { jsonrpc: "2.0", id: "p", method: "ping" }).response?.result).toEqual({});
     const list = send(sandbox, { jsonrpc: "2.0", id: 2, method: "tools/list" }).response?.result as { tools: { name: string }[] };
-    expect(list.tools).toHaveLength(10);
+    expect(list.tools).toHaveLength(11);
   });
 
   it("REQ-SBX-001: returns JSON-RPC errors for bad JSON, bad requests and unknown methods", () => {
