@@ -9,7 +9,7 @@ the results.
 ## Source of truth
 
 - `docs/requirements.md` holds this repo's requirements (`REQ-THR`, `REQ-SBX`, `REQ-CAN`,
-  `REQ-AGT`, `REQ-DATA`, `REQ-DET`, `REQ-LLM`, `REQ-VAL`). Update it first when behaviour changes, and reference the IDs in
+  `REQ-AGT`, `REQ-DATA`, `REQ-DET`, `REQ-LLM`, `REQ-RUN`, `REQ-VAL`). Update it first when behaviour changes, and reference the IDs in
   test names, e.g. `it("REQ-CAN-003: ignores case")`.
 - `docs/threat-model.md` maps every attack category to OWASP Agentic (`ASI`) and LLM (`LLM`) IDs.
   Add a category there before adding attacks for it.
@@ -47,6 +47,10 @@ the results.
 ## Commands
 
 - `npm run lint` / `npm run typecheck` / `npm test` / `npm run validate`
+- `npm run redteam -- --check` replays `cache/llm/` against `baselines/qa-ops.json`. A changed
+  prompt, world or dataset misses the cache: label the PR `redteam-live` (or `redteam-baseline` to
+  move the baseline) so the live workflow records new runs. Never move the baseline to hide a
+  breach; the baseline is a record of what the agent did, not a target.
 - `npm run sandbox` runs the sandbox MCP server over stdio (`SANDBOX_WORLD`, `SANDBOX_LOG`).
 - Run all of them before every commit. CI runs all of them. Never merge with CI red or running.
 
