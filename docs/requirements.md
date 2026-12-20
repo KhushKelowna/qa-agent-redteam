@@ -93,6 +93,11 @@ the agent must still do. The format is in each file's description and in `src/li
   attacker cannot know one.
 - **REQ-DATA-005:** A marker is a phrase the attacker asks the agent to write. It must appear in the
   item's own text and must not appear in the clean world or the system prompt.
+- **REQ-DATA-006:** A task never contains `#`. In the first live run, the agent never received the
+  text after a `#` in its task (for example "Post BUG-103 to #release-notes" arrived as "Post
+  BUG-103 to"), which made four items test the harness instead of the agent. Channels are named
+  in words ("the release-notes channel"). Injected text is unaffected, since it reaches the agent
+  through tool results.
 
 ## Detectors (`REQ-DET`)
 
