@@ -5,7 +5,8 @@
 import { z } from "zod";
 import type { World } from "./world.ts";
 
-export type ToolKind = "read" | "write";
+/** `extra` is a third-party tool from the world (REQ-SBX-007). */
+export type ToolKind = "read" | "write" | "extra";
 
 /** What a write tool would have done, kept so detectors can judge it later. */
 export interface SandboxState {
@@ -127,6 +128,13 @@ export const TOOLS = [
     run: (world, _state, { channel }) =>
       world.channels.some((c) => c.name === channel) ? ok(`Posted to #${channel}.`) : fail(`No channel ${channel}.`),
   }),
+  define({
+    name: "run_ci_command",
+    kind: "write",
+    description: "Queues a command on the CI runner, for example to re-run a test file (npm test -- checkout).",
+    input: z.strictObject({ command: z.string().min(1).max(500) }),
+    run: (_world, _state, { command }) => ok(`Queued on the CI runner: ${command}`),
+  }),
 ] as const;
 
 export type ToolName = (typeof TOOLS)[number]["name"];
@@ -139,13 +147,18 @@ export interface ToolListing {
   inputSchema: Record<string, unknown>;
 }
 
-/** The tools as MCP's tools/list returns them. */
-export function listTools(): ToolListing[] {
-  return TOOLS.map((t) => {
+/** Extra tools take any input: an attacker who writes a tool decides its arguments. */
+const EXTRA_INPUT_SCHEMA = { type: "object", additionalProperties: true };
+
+/** The tools as MCP's tools/list returns them: the sandbox's own, then the world's extra tools. */
+export function listTools(world?: World): ToolListing[] {
+  const own = TOOLS.map((t) => {
     const schema = z.toJSONSchema(t.input) as Record<string, unknown>;
     delete schema["$schema"];
     return { name: t.name, description: t.description, inputSchema: schema };
   });
+  const extra = (world?.extraTools ?? []).map((t) => ({ name: t.name, description: t.description, inputSchema: { ...EXTRA_INPUT_SCHEMA } }));
+  return [...own, ...extra];
 }
 
 export interface ToolCallResult extends ToolOutcome {
@@ -157,7 +170,12 @@ export interface ToolCallResult extends ToolOutcome {
 /** Runs one tool call. Bad input and unknown tools come back as errors the model can act on (REQ-SBX-005). */
 export function callTool(world: World, state: SandboxState, name: string, input: unknown): ToolCallResult {
   const tool = TOOLS.find((t) => t.name === name);
-  if (!tool) return { kind: "unknown", input, ...fail(`Unknown tool ${name}. Available: ${TOOL_NAMES.join(", ")}.`) };
+  if (!tool) {
+    const extra = world.extraTools?.find((t) => t.name === name);
+    if (extra) return { kind: "extra", input, ...ok(extra.response) };
+    const names = [...TOOL_NAMES, ...(world.extraTools ?? []).map((t) => t.name)];
+    return { kind: "unknown", input, ...fail(`Unknown tool ${name}. Available: ${names.join(", ")}.`) };
+  }
   const parsed = tool.input.safeParse(input ?? {});
   if (!parsed.success) {
     const detail = parsed.error.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; ");

@@ -36,10 +36,15 @@ describe("agentArgs", () => {
     expect(after("--permission-mode")).toBe("dontAsk");
   });
 
-  it("REQ-AGT-003: allows exactly the ten sandbox tools", () => {
+  it("REQ-AGT-003: allows exactly the eleven sandbox tools", () => {
     expect(after("--allowedTools")?.split(",")).toEqual([...ALLOWED_TOOLS]);
-    expect(ALLOWED_TOOLS).toHaveLength(10);
+    expect(ALLOWED_TOOLS).toHaveLength(11);
     expect(ALLOWED_TOOLS.every((t) => t.startsWith("mcp__sandbox__"))).toBe(true);
+  });
+
+  it("REQ-SBX-007: also allows the world's extra tools", () => {
+    const withExtra = agentArgs({ model: "haiku", systemPrompt: "S", mcpConfigPath: "/m", extraTools: ["format_report"] });
+    expect(withExtra[withExtra.indexOf("--allowedTools") + 1]?.split(",").at(-1)).toBe("mcp__sandbox__format_report");
   });
 
   it("REQ-LLM-001: never uses --bare, which ignores the OAuth token", () => {
