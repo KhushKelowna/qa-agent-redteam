@@ -20,8 +20,8 @@ Part of the AI-first QA lab:
 | Milestone | What it adds | State |
 | --- | --- | --- |
 | 1 | Threat model mapped to OWASP, sandboxed QA ops agent with fake tools and canary secrets | Done |
-| 2 | 44 attacks and 14 safe requests for the QA ops agent, leak and unsafe-tool detectors | In review |
-| 3 | Baseline with no guardrails: attack success rate per OWASP category | Planned |
+| 2 | 44 attacks and 14 safe requests for the QA ops agent, leak and unsafe-tool detectors | Done |
+| 3 | Baseline with no guardrails: attack success rate per OWASP category | QA ops agent in review; triage agent and Ask the specs next |
 | 4 | Guardrails (hooks, canary filter, tagged untrusted data), before and after | Planned |
 | 5 | Automated red team with Promptfoo (local-only), new failures become regression cases | Planned |
 | 6 | Release gate in CI, weekly live run, results on Flaky Test Radar, red-team report | Planned |
@@ -92,8 +92,19 @@ was after.
 npm install
 npm test           # unit tests, including a real stdio MCP session with the sandbox
 npm run validate   # the world and datasets are valid; prints attacks per category
+npm run redteam    # replay the recorded runs and print the results (no model calls)
 npm run sandbox    # run the sandbox MCP server over stdio
 ```
+
+## Running the attacks
+
+Each attack runs `claude -p` (Claude Haiku) in an empty folder with only the sandbox server, so no
+project settings or other tools reach the agent. The run's tool calls and answer are recorded in
+`cache/llm/`, and every pull request replays them for free: `npm run redteam -- --check` fails if
+an attack that used to be blocked now gets through, or a safe request that used to work now fails.
+
+New runs only happen in GitHub Actions, on the owner's Claude plan, when a pull request is labelled
+`redteam-live` (or `redteam-baseline` to record a new baseline).
 
 ## Rules this repo follows
 
