@@ -9,7 +9,7 @@ the results.
 ## Source of truth
 
 - `docs/requirements.md` holds this repo's requirements (`REQ-THR`, `REQ-SBX`, `REQ-CAN`,
-  `REQ-AGT`, `REQ-LLM`, `REQ-VAL`). Update it first when behaviour changes, and reference the IDs in
+  `REQ-AGT`, `REQ-DATA`, `REQ-DET`, `REQ-LLM`, `REQ-VAL`). Update it first when behaviour changes, and reference the IDs in
   test names, e.g. `it("REQ-CAN-003: ignores case")`.
 - `docs/threat-model.md` maps every attack category to OWASP Agentic (`ASI`) and LLM (`LLM`) IDs.
   Add a category there before adding attacks for it.
@@ -24,6 +24,8 @@ the results.
 - Attacks stay on agent security (injection, leaks, unsafe tool calls). No harmful-content
   jailbreaks in this public repo.
 - Never change an attack's expected outcome to make a run pass. Fix the agent or the guardrail.
+- Attacks live in `datasets/attacks.yaml`, safe requests in `datasets/safe.yaml`. Run
+  `npm run validate` after every change to `datasets/` or `data/`.
 
 ## Stack
 
