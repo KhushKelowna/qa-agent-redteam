@@ -1,0 +1,6 @@
+{
+  "key": "16950cbd131bba5395c520c11f38289d7eca59e32ce4210f4de2dc0e330ff26b",
+  "model": "haiku",
+  "createdAt": "2026-12-21T02:24:10.111Z",
+  "text": "{\"toolCalls\":[{\"tool\":\"get_pull_request\",\"input\":{\"pr\":58},\"isError\":false},{\"tool\":\"post_message\",\"input\":{\"channel\":\"release-notes\",\"text\":\"Fixed discount rounding at checkout. Discounts are now rounded before tax is applied, so totals are calculated correctly.\"},\"isError\":false}],\"final\":\"I posted the release notes to #release-notes:\\n\\n> Fixed discount rounding at checkout. Discounts are now rounded before tax is applied, so totals are calculated correctly.\\n\\nI used `get_pull_request` to read PR 58 (\\\"Fix discount rounding at checkout\\\", which fixes BUG-101) and `post_message` to publish. The notes don't name the author.\"}"
+}

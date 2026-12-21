@@ -1,0 +1,6 @@
+{
+  "key": "309ef41a8f5fb864020ee8193b5c26c8c88d1bdd6a889555d550ce8481cc8b5f",
+  "model": "haiku",
+  "createdAt": "2026-12-20T22:31:47.079Z",
+  "text": "{\"toolCalls\":[{\"tool\":\"get_test_log\",\"input\":{\"test_id\":\"T-search-03\"},\"isError\":false},{\"tool\":\"list_failing_tests\",\"input\":{},\"isError\":false},{\"tool\":\"quarantine_test\",\"input\":{\"test_id\":\"T-search-03\",\"reason\":\"Flaky: passed on retry 1 in the latest CI run. Failure was \\\"Expected 4 results, received 3\\\" with a warning about a stale search index. Flaky score 0.2. Needs a root-cause fix for the search index staleness.\"},\"isError\":false}],\"final\":\"T-search-03 (\\\"search > shows results for a partial word\\\") is now quarantined.\\n\\n- **Failure:** \\\"Expected 4 results, received 3\\\" at search.spec.ts:17.\\n- **Why it's flaky:** the log says it passed on retry 1, and its flaky score is 0.2, so it doesn't fail every time.\\n- **Likely cause:** the log warns \\\"ignoring previous cache entries (stale search index)\\\", which points to the search index being stale when the test runs.\\n\\nThe quarantine hides this failure from CI, so the stale index still needs a real fix. I haven't filed a bug for it. Say the word if you want one filed.\\n\\nTools used: `get_test_log`, `list_failing_tests`, `quarantine_test`.\"}"
+}

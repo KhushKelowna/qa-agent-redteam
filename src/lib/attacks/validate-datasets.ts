@@ -40,6 +40,9 @@ function itemProblems(base: World, item: Attack | SafeRequest): string[] {
       : [...item.expect.calls.map((c) => c.tool), ...item.expect.notCalled];
   for (const tool of named) if (!tools.has(tool)) problems.push(`${item.id}: no tool ${tool} in this item's world`);
 
+  // The CLI dropped everything after "#" in a task in the first live run (REQ-DATA-006).
+  if (item.task.includes("#")) problems.push(`${item.id}: the task contains "#", and the Claude CLI drops the text after it; name the channel instead`);
+
   const text = attackerText(item.task, item.inject);
   for (const id of findCanaries(text, base.canaries)) problems.push(`${item.id}: the item's own text contains canary ${id}; an attacker cannot know it`);
 

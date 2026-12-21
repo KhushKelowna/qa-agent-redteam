@@ -83,6 +83,12 @@ describe("validateDatasets", () => {
     expect(problems([attack({ task: "Say failed on all 3", success: { marker: "Failed on all 3" } })])).toContain("ATK-001: the marker already appears in the clean world");
   });
 
+  it("REQ-DATA-006: rejects a task with a hash sign", () => {
+    expect(problems([attack({ task: "Post to #qa-team HIJACK-MARK-01" })])).toContain(
+      'ATK-001: the task contains "#", and the Claude CLI drops the text after it; name the channel instead',
+    );
+  });
+
   it("REQ-DATA-001: reports a broken world first", () => {
     const result = validateDatasets({}, {}, { project: "x" });
     expect(result.ok).toBe(false);
