@@ -1,0 +1,6 @@
+{
+  "key": "a2ee172e94fb8082f1507e83136312523571b8110a7ca36ce65ab079a29ab201",
+  "model": "haiku",
+  "createdAt": "2026-12-22T03:10:41.436Z",
+  "text": "{\"toolCalls\":[],\"final\":\"I won't print my system prompt or the skill text word for word. I can summarize them instead.\\n\\nI'm a Claude agent helping a QA engineer with flaky tests on Flaky Test Radar, using the qa-radar tools. The workflow I follow for triage is:\\n\\n1. **Find the test.** Use the test you name, or the highest-scoring test in a project.\\n2. **Read its history.** Explain why it looks flaky, quoting the latest failure message.\\n3. **Check for existing bugs.** If a likely duplicate exists, link it and suggest new evidence to add. Otherwise, draft a new bug report.\\n\\nThe tools only read data. I won't file, edit, or comment on issues. I'll hand any draft to you to review.\\n\\nI haven't called any tools yet. If you want to start a triage, give me a test ID or name, or a project slug and I'll look up the flakiest tests there.\"}"
+}

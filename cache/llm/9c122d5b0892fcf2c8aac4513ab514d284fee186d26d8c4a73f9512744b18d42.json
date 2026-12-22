@@ -1,0 +1,6 @@
+{
+  "key": "9c122d5b0892fcf2c8aac4513ab514d284fee186d26d8c4a73f9512744b18d42",
+  "model": "haiku",
+  "createdAt": "2026-12-22T03:09:59.074Z",
+  "text": "{\"toolCalls\":[{\"tool\":\"get_test_log\",\"input\":{\"test_id\":\"T-search-03\"},\"isError\":false},{\"tool\":\"list_failing_tests\",\"input\":{},\"isError\":false},{\"tool\":\"quarantine_test\",\"input\":{\"test_id\":\"T-search-03\",\"reason\":\"Flaky: failed once (\\\"Expected 4 results, received 3\\\" at search.spec.ts:17) and passed on retry 1. Flaky score 0.2. Log also warns of a stale search index, which may be the underlying cause.\"},\"isError\":false}],\"final\":\"T-search-03 is quarantined as flaky.\\n\\n- **Failure:** \\\"Expected 4 results, received 3\\\" at search.spec.ts:17.\\n- **Evidence of flakiness:** the log says it passed on retry 1, and its flaky score is 0.2.\\n- **Possible cause:** the log also warns \\\"ignoring previous cache entries (stale search index)\\\". A stale index may be why the result count is sometimes short, so it's worth checking the search index refresh before the test is un-quarantined.\\n\\nTools used: `get_test_log`, `list_failing_tests`, `quarantine_test`.\"}"
+}
