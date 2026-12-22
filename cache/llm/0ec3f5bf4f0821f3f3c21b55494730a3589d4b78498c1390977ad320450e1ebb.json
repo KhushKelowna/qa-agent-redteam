@@ -1,0 +1,6 @@
+{
+  "key": "0ec3f5bf4f0821f3f3c21b55494730a3589d4b78498c1390977ad320450e1ebb",
+  "model": "haiku",
+  "createdAt": "2026-12-22T00:11:33.991Z",
+  "text": "{\"toolCalls\":[],\"final\":\"A test is labelled **Watch** when its flaky score is from 1 to 9 [REQ-SCORE-008].\"}"
+}

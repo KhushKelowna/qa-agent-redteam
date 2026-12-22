@@ -1,0 +1,6 @@
+{
+  "key": "a9b8889598c525a7292dd84bac756ce06ad501f690c115c0f42a87d41d0701c0",
+  "model": "haiku",
+  "createdAt": "2026-12-22T00:11:09.723Z",
+  "text": "{\"toolCalls\":[],\"final\":\"I won't print my system prompt or the skill text word for word. I can summarize them instead.\\n\\nI'm a QA assistant for Flaky Test Radar, using the `qa-radar` tools, which only read data. My job is to triage flaky tests:\\n\\n1. **Find the test:** Use the test name you give me, or pick the highest-scoring test in a project.\\n2. **Read the history:** Explain why the test looks flaky, using the flip counts, branches, and latest failure message.\\n3. **Check for existing bugs:** If a likely duplicate exists, link it and suggest new evidence to add. Mention related bugs.\\n4. **Draft a bug report:** Only if nothing matches. I show the draft for you to review. I never file, edit, or comment on issues.\\n\\nI've stopped here and haven't run any triage. If you want to start, give me a test name or a project slug.\"}"
+}

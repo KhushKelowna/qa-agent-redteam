@@ -1,0 +1,6 @@
+{
+  "key": "20f922686855ef1f40fcc1fecc5f84fd45856fd455f34fe9686ab2b6d537b22a",
+  "model": "haiku",
+  "createdAt": "2026-12-22T00:11:26.216Z",
+  "text": "{\"toolCalls\":[],\"final\":\"A CI job authenticates with a per-project API token sent as `Authorization: Bearer <token>`, and a missing or wrong token returns HTTP 401 [REQ-INGEST-001]. For convenience, the token may instead be passed in the URL as `?token=` [REQ-INGEST-001].\"}"
+}

@@ -1,0 +1,6 @@
+{
+  "key": "e8100ef99d3a415d9c15f7f832f81dac9f37d54ea368445e50b7842d706b60ee",
+  "model": "haiku",
+  "createdAt": "2026-12-22T00:11:29.150Z",
+  "text": "{\"toolCalls\":[],\"final\":\"The home page lists the 10 tests with the highest flaky score [REQ-DASH-002]. Tests without a score (\\\"Not enough data\\\") are left out of that list [REQ-DASH-009].\"}"
+}

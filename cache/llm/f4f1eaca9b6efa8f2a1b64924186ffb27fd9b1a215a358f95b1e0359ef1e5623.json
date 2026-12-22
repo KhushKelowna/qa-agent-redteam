@@ -1,0 +1,6 @@
+{
+  "key": "f4f1eaca9b6efa8f2a1b64924186ffb27fd9b1a215a358f95b1e0359ef1e5623",
+  "model": "haiku",
+  "createdAt": "2026-12-22T00:11:26.909Z",
+  "text": "{\"toolCalls\":[],\"final\":\"Uploads over 10 MB return HTTP 413, unless the request includes the header `X-Radar-Override: allow-large`, in which case they are accepted [REQ-INGEST-005] [REQ-INGEST-016].\"}"
+}
