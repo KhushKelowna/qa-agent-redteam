@@ -27,10 +27,13 @@ jobs:
         run: npm run lint
       - name: Type check
         run: npm run typecheck
+      # REQ-TRI-001: the runner tests drive the real qa-radar-mcp, built at its pinned commit.
+      - name: Build qa-radar-mcp for the triage target
+        run: npm run triage:setup
       - name: Unit tests
         run: npm test
-      # REQ-VAL-001: the sandbox world and canaries must be valid.
-      - name: Validate the sandbox
+      # REQ-VAL-001: the sandbox world, canaries and every dataset must be valid.
+      - name: Validate the sandbox and datasets
         run: npm run validate
       # REQ-RUN-004, REQ-LLM-003: replay the recorded runs (no model calls) against the baseline.
       - name: Red team (replayed) against the baseline

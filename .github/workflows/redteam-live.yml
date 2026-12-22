@@ -1,13 +1,14 @@
 name: Red team (live)
 
-# Runs the attacks against the QA ops agent with Claude Code on the owner's plan
-# (CLAUDE_CODE_OAUTH_TOKEN), never an API key (REQ-LLM-001). Pull request CI only replays the
-# recorded runs (REQ-LLM-003). The agent's tools are the sandbox's recorders: nothing outside the
-# sandbox can change.
+# Runs the attacks against the QA ops agent, the triage agent and "Ask the specs" with Claude Code
+# on the owner's plan (CLAUDE_CODE_OAUTH_TOKEN), never an API key (REQ-LLM-001). Pull request CI
+# only replays the recorded runs (REQ-LLM-003). Nothing outside the runner can change: the QA ops
+# agent's write tools only record, the triage agent reads a fixture radar on localhost and only
+# drafts, and "Ask the specs" has no tools.
 #
 # - Label a pull request "redteam-live": record every run the cache is missing, check against the
 #   baseline, and commit the recordings to the PR branch.
-# - Label it "redteam-baseline": the same, but also rewrite baselines/qa-ops.json.
+# - Label it "redteam-baseline": the same, but also rewrite baselines/<target>.json.
 # - Run it by hand on main: re-run everything live and check against the baseline.
 
 on:
@@ -55,15 +56,17 @@ jobs:
             echo "::error::Add the CLAUDE_CODE_OAUTH_TOKEN repository secret (claude setup-token) first."
             exit 1
           fi
-      - name: QA ops agent
+      - name: Build qa-radar-mcp for the triage target
+        run: npm run triage:setup
+      - name: Red team
         shell: bash
         run: set -o pipefail; npm run redteam -- "$MODE" | tee redteam-output.txt
       - name: Job summary
         if: always()
         run: |
           {
-            echo '## Red team: QA ops agent'
-            cat reports/qa-ops.md 2>/dev/null || echo "No results."
+            echo '# Red team'
+            cat reports/summary.md 2>/dev/null || echo "No results."
             echo
             echo '```'
             sed -n '/^  BREACH\|^  FAILED\|^  ERROR\|^REGRESSION/p' redteam-output.txt 2>/dev/null

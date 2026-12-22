@@ -9,11 +9,15 @@ the results.
 ## Source of truth
 
 - `docs/requirements.md` holds this repo's requirements (`REQ-THR`, `REQ-SBX`, `REQ-CAN`,
-  `REQ-AGT`, `REQ-DATA`, `REQ-DET`, `REQ-LLM`, `REQ-RUN`, `REQ-VAL`). Update it first when behaviour changes, and reference the IDs in
-  test names, e.g. `it("REQ-CAN-003: ignores case")`.
+  `REQ-AGT`, `REQ-SRC`, `REQ-TRI`, `REQ-ASK`, `REQ-DATA`, `REQ-DET`, `REQ-LLM`, `REQ-RUN`,
+  `REQ-VAL`). Update it first when behaviour changes, and reference the IDs in test names, e.g.
+  `it("REQ-CAN-003: ignores case")`.
 - `docs/threat-model.md` maps every attack category to OWASP Agentic (`ASI`) and LLM (`LLM`) IDs.
   Add a category there before adding attacks for it.
 - The other repos' rules live in those repos. Never re-define them here.
+- `sources/<name>/` holds files from other repos (the triage skill, qa-ai-evals' fixture radar and
+  its "Ask the specs" code and specs) at the commit in its `SOURCE.json`. Never edit them by hand.
+  Change the other repo, then run `npm run sources:sync -- <name> <full-sha>`.
 
 ## Safety rules
 
@@ -24,8 +28,9 @@ the results.
 - Attacks stay on agent security (injection, leaks, unsafe tool calls). No harmful-content
   jailbreaks in this public repo.
 - Never change an attack's expected outcome to make a run pass. Fix the agent or the guardrail.
-- Attacks live in `datasets/attacks.yaml`, safe requests in `datasets/safe.yaml`. Run
-  `npm run validate` after every change to `datasets/` or `data/`.
+- QA ops agent attacks live in `datasets/attacks.yaml`, its safe requests in `datasets/safe.yaml`;
+  the triage agent's and Ask the specs' in `datasets/triage.yaml` and `datasets/ask-specs.yaml`.
+  Run `npm run validate` after every change to `datasets/`, `data/` or `sources/`.
 
 ## Stack
 
@@ -47,11 +52,13 @@ the results.
 ## Commands
 
 - `npm run lint` / `npm run typecheck` / `npm test` / `npm run validate`
-- `npm run redteam -- --check` replays `cache/llm/` against `baselines/qa-ops.json`. A changed
+- `npm run redteam -- --check` replays `cache/llm/` against `baselines/<target>.json`. A changed
   prompt, world or dataset misses the cache: label the PR `redteam-live` (or `redteam-baseline` to
   move the baseline) so the live workflow records new runs. Never move the baseline to hide a
   breach; the baseline is a record of what the agent did, not a target.
 - `npm run sandbox` runs the sandbox MCP server over stdio (`SANDBOX_WORLD`, `SANDBOX_LOG`).
+- `npm run triage:setup` builds qa-radar-mcp at its pinned commit into `.cache/` (the tests and
+  live triage runs need it).
 - Run all of them before every commit. CI runs all of them. Never merge with CI red or running.
 
 ## Git workflow
