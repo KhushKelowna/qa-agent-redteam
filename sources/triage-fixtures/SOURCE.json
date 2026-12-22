@@ -1,0 +1,10 @@
+{
+  "repo": "KhushKelowna/qa-ai-evals",
+  "commit": "0ffa05feeed9cebeaa3bfcc47883570f812b2bac",
+  "path": ".",
+  "files": [
+    "data/agent/radar.json",
+    "data/agent/bugs.json",
+    "src/lib/agent/fixture.ts"
+  ]
+}

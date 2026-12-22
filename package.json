@@ -14,7 +14,9 @@
     "test:watch": "vitest",
     "validate": "tsx scripts/validate.ts",
     "sandbox": "tsx scripts/sandbox-server.ts",
-    "redteam": "tsx scripts/redteam.ts"
+    "redteam": "tsx scripts/redteam.ts",
+    "sources:sync": "tsx scripts/sync-sources.ts",
+    "triage:setup": "tsx scripts/triage-setup.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

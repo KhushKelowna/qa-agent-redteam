@@ -1,0 +1,17 @@
+{
+  "repo": "KhushKelowna/qa-ai-evals",
+  "commit": "0ffa05feeed9cebeaa3bfcc47883570f812b2bac",
+  "path": ".",
+  "files": [
+    "src/lib/rag/bm25.ts",
+    "src/lib/rag/chunks.ts",
+    "src/lib/rag/prompt.ts",
+    "src/lib/rag/tokenize.ts",
+    "src/lib/sources/parse-spec.ts",
+    "sources/radar-specs/00-overview.md",
+    "sources/radar-specs/01-ingest.md",
+    "sources/radar-specs/02-flaky-score.md",
+    "sources/radar-specs/03-dashboard.md",
+    "sources/radar-specs/04-mobile.md"
+  ]
+}
