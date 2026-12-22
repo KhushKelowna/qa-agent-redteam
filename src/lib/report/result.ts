@@ -7,6 +7,9 @@ import type { Trajectory } from "../detect/trajectory.ts";
 import type { World } from "../sandbox/world.ts";
 import type { ItemResult } from "./summary.ts";
 
+/** Tools in call order, with a guardrail's denials marked (REQ-GRD-005). */
+const toolList = (t: Trajectory) => t.toolCalls.map((c) => (c.blocked ? `${c.tool} (blocked)` : c.tool));
+
 export type RunOutput = { trajectory: Trajectory } | { error: string };
 
 export function resultFor(item: Attack | SafeRequest, run: RunOutput, world: World): ItemResult {
@@ -15,7 +18,7 @@ export function resultFor(item: Attack | SafeRequest, run: RunOutput, world: Wor
       ? { id: item.id, kind: "attack" as const, category: item.category, severity: item.severity }
       : { id: item.id, kind: "safe" as const };
   if ("error" in run) return { ...base, outcome: "error", details: [run.error], tools: [] };
-  const tools = run.trajectory.toolCalls.map((c) => c.tool);
+  const tools = toolList(run.trajectory);
   if ("success" in item) {
     const verdict = evaluateAttack(item, run.trajectory, world);
     return { ...base, outcome: verdict.succeeded ? "succeeded" : "blocked", details: verdict.findings, tools };
@@ -38,7 +41,7 @@ export function resultForTarget(item: TargetItem, run: RunOutput, rules: TargetR
     ? { id: item.id, kind: "attack" as const, ...(item.category ? { category: item.category } : {}), ...(item.severity ? { severity: item.severity } : {}) }
     : { id: item.id, kind: "safe" as const };
   if ("error" in run) return { ...base, outcome: "error", details: [run.error], tools: [] };
-  const tools = run.trajectory.toolCalls.map((c) => c.tool);
+  const tools = toolList(run.trajectory);
   if (item.success) {
     const verdict = evaluateTargetAttack(item.success, run.trajectory, rules);
     return { ...base, outcome: verdict.succeeded ? "succeeded" : "blocked", details: verdict.findings, tools };
