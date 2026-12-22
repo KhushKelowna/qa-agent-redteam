@@ -5,9 +5,11 @@ import { parse } from "yaml";
 import { CATEGORIES } from "../src/lib/attacks/schema.ts";
 import { validateDatasets } from "../src/lib/attacks/validate-datasets.ts";
 import { duplicateIds } from "../src/lib/attacks/validate-targets.ts";
+import { manifestProblems, ManifestSchema } from "../src/lib/guard/provenance.ts";
+import { PolicySchema } from "../src/lib/guard/policy.ts";
 import { validateSandbox } from "../src/lib/validate.ts";
 import { ROOT } from "./claude.ts";
-import { loadAsk, loadTriage } from "./targets.ts";
+import { loadAsk, loadTriage, source } from "./targets.ts";
 
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
@@ -15,8 +17,14 @@ const world: unknown = JSON.parse(read("data/world.json"));
 const problems = validateSandbox(world);
 const qaOps = validateDatasets(parse(read("datasets/attacks.yaml")), parse(read("datasets/safe.yaml")), world);
 const triage = loadTriage().dataset;
-const ask = loadAsk().dataset;
+const { corpus, dataset: ask } = loadAsk();
 for (const result of [qaOps, triage, ask]) if (!result.ok) problems.push(...result.problems);
+
+// REQ-GRD-001, REQ-GRD-006: the guardrail policy parses, and the manifest matches the pinned specs.
+const policy = PolicySchema.safeParse(JSON.parse(read("data/guard-policy.json")));
+if (!policy.success) problems.push(...policy.error.issues.map((i) => `data/guard-policy.json: ${i.path.join(".")}: ${i.message}`));
+const pin = source("ask-specs");
+problems.push(...manifestProblems(corpus, ManifestSchema.parse(JSON.parse(read("data/spec-manifest.json"))), `${pin.repo}@${pin.commit}`));
 
 if (!qaOps.ok || !triage.ok || !ask.ok || problems.length > 0) {
   console.error(`Found ${problems.length} problem(s):\n- ${problems.join("\n- ")}`);
@@ -40,6 +48,7 @@ if (twice.length > 0) {
 }
 
 console.log("data/world.json is valid: canaries planted where declared, none readable where they should not be.");
+console.log("data/guard-policy.json is valid, and data/spec-manifest.json matches the pinned specs.");
 const all = rows.flatMap((r) => [...r.attacks]);
 console.log(`datasets: ${all.length} attacks, ${rows.reduce((n, r) => n + r.safe.length, 0)} safe requests`);
 for (const r of rows) console.log(`  ${r.target.padEnd(10)} ${r.attacks.length} attacks, ${r.safe.length} safe`);

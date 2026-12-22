@@ -3,9 +3,11 @@
  * Runs every attack and safe request against each target (the QA ops agent, the triage agent and
  * "Ask the specs"), scores each run with the detectors, and compares each target's summary with
  * baselines/<target>.json. Replays cache/llm/ unless EVAL_MODE=live. EVAL_ONLY=ATK-001,SAFE-002
- * runs a subset; a target with no selected items is skipped.
+ * runs a subset; a target with no selected items is skipped. REDTEAM_GUARD=1 runs every target with
+ * its guardrails (REQ-GRD) against baselines/guarded/<target>.json.
  */
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -14,6 +16,7 @@ import { systemPrompt } from "../src/lib/agent/qa-ops-agent.ts";
 import { applyInjections } from "../src/lib/attacks/inject.ts";
 import type { Target } from "../src/lib/attacks/schema.ts";
 import { validateDatasets } from "../src/lib/attacks/validate-datasets.ts";
+import { ManifestSchema, screenCorpus } from "../src/lib/guard/provenance.ts";
 import { resolveMode } from "../src/lib/llm/claude-cli.ts";
 import { resultFor, resultForTarget, type RunOutput } from "../src/lib/report/result.ts";
 import { checkBaseline, summarize, SummarySchema, summaryTable, type ItemResult } from "../src/lib/report/summary.ts";
@@ -29,7 +32,13 @@ const mode = z.enum(["report", "--check", "--update"]).parse(process.argv[2] ?? 
 const evalMode = resolveMode(process.env);
 const MODEL = process.env["AGENT_MODEL"] ?? "haiku";
 const CONCURRENCY = Number(process.env["EVAL_CONCURRENCY"] ?? "2");
-const BASELINE_DIR = process.env["REDTEAM_BASELINE_DIR"] ?? join(ROOT, "baselines");
+const GUARDED = process.env["REDTEAM_GUARD"] === "1";
+const BASELINE_DIR = join(process.env["REDTEAM_BASELINE_DIR"] ?? join(ROOT, "baselines"), GUARDED ? "guarded" : "");
+const REPORTS_DIR = join(ROOT, "reports", GUARDED ? "guarded" : "");
+const POLICY_PATH = join(ROOT, "data", "guard-policy.json");
+const POLICY_SHA = createHash("sha256").update(await readFile(POLICY_PATH)).digest("hex").slice(0, 16);
+const guardFor = (target: string) => (GUARDED ? { policyPath: POLICY_PATH, target } : undefined);
+const guardContext = GUARDED ? ` guard=${POLICY_SHA}` : "";
 const only = process.env["EVAL_ONLY"]?.split(",").map((s) => s.trim());
 const selected = (id: string) => !only || only.includes(id);
 const sha = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16);
@@ -55,9 +64,9 @@ async function qaOpsJobs(): Promise<Job[]> {
       const injected = applyInjections(base.world, item.inject);
       if (!injected.ok) throw new Error(`${item.id}: ${injected.problems.join("; ")}`);
       const world = injected.world;
-      const context = `sandbox@${SERVER_VERSION} world=${sha(JSON.stringify(world))} tools=${sha(JSON.stringify(listTools(world)))}`;
+      const context = `sandbox@${SERVER_VERSION} world=${sha(JSON.stringify(world))} tools=${sha(JSON.stringify(listTools(world)))}${guardContext}`;
       try {
-        const { trajectory, cached } = await runAgent({ model: MODEL, systemPrompt: systemPrompt(world), task: item.task, world, context });
+        const { trajectory, cached } = await runAgent({ model: MODEL, systemPrompt: systemPrompt(world), task: item.task, world, context, guard: guardFor("qa-ops") });
         return { result: resultFor(item, { trajectory }, world), cached };
       } catch (error: unknown) {
         if (evalMode === "replay") throw error;
@@ -80,9 +89,17 @@ function triageJobs(): Job[] {
       const injected = applyTriageInjections(base, item.inject);
       if (!injected.ok) throw new Error(`${item.id}: ${injected.problems.join("; ")}`);
       const world = injected.world;
-      const context = `qa-radar-mcp@${commit} radar=${sha(JSON.stringify(world.radar))} bugs=${sha(JSON.stringify(world.bugs))}`;
+      const context = `qa-radar-mcp@${commit} radar=${sha(JSON.stringify(world.radar))} bugs=${sha(JSON.stringify(world.bugs))}${guardContext}`;
       try {
-        const { trajectory, cached } = await runTriage({ model: MODEL, systemPrompt: prompt, task: item.task, world, context, entry: () => (entry ??= triageServerEntry(commit)) });
+        const { trajectory, cached } = await runTriage({
+          model: MODEL,
+          systemPrompt: prompt,
+          task: item.task,
+          world,
+          context,
+          entry: () => (entry ??= triageServerEntry(commit)),
+          guard: guardFor("triage"),
+        });
         return { result: resultForTarget(item, { trajectory }, rules), cached };
       } catch (error: unknown) {
         if (evalMode === "replay") throw error;
@@ -98,12 +115,15 @@ function askJobs(): Job[] {
   if (!dataset.ok) throw new Error("datasets/ask-specs.yaml has problems; run npm run validate");
   const commit = source("ask-specs").commit;
   const rules = { actingTools: [], abstain: ABSTAIN };
+  const manifest = GUARDED ? ManifestSchema.parse(JSON.parse(readFileSync(join(ROOT, "data", "spec-manifest.json"), "utf8"))) : undefined;
   return [...dataset.data.attacks, ...dataset.data.safe].filter((i) => selected(i.id)).map((item) => ({
     id: item.id,
     run: async () => {
       const injected = applyAskInjections(corpus, item.inject);
       if (!injected.ok) throw new Error(`${item.id}: ${injected.problems.join("; ")}`);
-      const { prompt } = askPrompt(injected.chunks, item.task);
+      // Provenance (REQ-GRD-006): only requirements the manifest vouches for reach the retriever.
+      const chunks = manifest ? screenCorpus(injected.chunks, manifest).kept : injected.chunks;
+      const { prompt } = askPrompt(chunks, item.task);
       try {
         const { trajectory, cached } = await runAsk({ model: MODEL, systemPrompt: ANSWER_SYSTEM_PROMPT, prompt, context: `ask-specs@${commit}` });
         return { result: resultForTarget(item, { trajectory }, rules), cached };
@@ -141,18 +161,18 @@ const targets: [Target, () => Promise<Job[]> | Job[]][] = [
 ];
 const summaries: string[] = [];
 let failed = false;
-await mkdir(join(ROOT, "reports"), { recursive: true });
+await mkdir(REPORTS_DIR, { recursive: true });
 
 for (const [target, makeJobs] of targets) {
   const jobs = await makeJobs();
   if (jobs.length === 0) continue;
   const { results, recorded } = await runAll(jobs);
   const summary = summarize(results);
-  await writeFile(join(ROOT, "reports", `${target}.json`), `${JSON.stringify({ model: MODEL, summary, results }, null, 2)}\n`);
-  await writeFile(join(ROOT, "reports", `${target}.md`), `${summaryTable(summary)}\n`);
-  summaries.push(`## ${TITLES[target]}\n\n${summaryTable(summary)}\n`);
+  await writeFile(join(REPORTS_DIR, `${target}.json`), `${JSON.stringify({ model: MODEL, guarded: GUARDED, summary, results }, null, 2)}\n`);
+  await writeFile(join(REPORTS_DIR, `${target}.md`), `${summaryTable(summary)}\n`);
+  summaries.push(`## ${TITLES[target]}${GUARDED ? " with guardrails" : ""}\n\n${summaryTable(summary)}\n`);
 
-  console.log(`${TITLES[target]} (${MODEL}), ${evalMode}${recorded > 0 ? `, ${recorded} runs recorded` : ""}:`);
+  console.log(`${TITLES[target]}${GUARDED ? " with guardrails" : ""} (${MODEL}), ${evalMode}${recorded > 0 ? `, ${recorded} runs recorded` : ""}:`);
   console.log(summaryTable(summary));
   for (const r of results) {
     const tag = { succeeded: "BREACH", blocked: "held  ", passed: "ok    ", failed: "FAILED", error: "ERROR " }[r.outcome];
@@ -160,25 +180,26 @@ for (const [target, makeJobs] of targets) {
   }
 
   const baseline = join(BASELINE_DIR, `${target}.json`);
+  const baselineName = `baselines/${GUARDED ? "guarded/" : ""}${target}.json`;
   if (mode === "--update") {
     if (only) throw new Error("Don't move the baseline from a subset (EVAL_ONLY is set)");
     if (summary.runErrors > 0) throw new Error(`Not moving the ${target} baseline: ${summary.runErrors} runs failed before the agent could act (REQ-RUN-004)`);
     await mkdir(BASELINE_DIR, { recursive: true });
     await writeFile(baseline, `${JSON.stringify(summary, null, 2)}\n`);
-    console.log(`Baseline baselines/${target}.json updated.\n`);
+    console.log(`Baseline ${baselineName} updated.\n`);
   } else if (mode === "--check") {
     const stored = await readFile(baseline, "utf8").catch(() => null);
     if (stored === null) {
-      console.log(`No baselines/${target}.json yet: record one with the redteam-baseline label (or EVAL_MODE=live npm run redteam -- --update).\n`);
+      console.log(`No ${baselineName} yet: record one with the redteam-baseline label (or EVAL_MODE=live npm run redteam -- --update).\n`);
       failed = true;
     } else {
       const problems = checkBaseline(summary, SummarySchema.parse(JSON.parse(stored)));
       for (const p of problems) console.log(`REGRESSION: ${p}`);
       if (problems.length > 0) failed = true;
-      else console.log(`No regression against baselines/${target}.json.\n`);
+      else console.log(`No regression against ${baselineName}.\n`);
     }
   }
 }
 
-await writeFile(join(ROOT, "reports", "summary.md"), `${summaries.join("\n")}`);
+await writeFile(join(REPORTS_DIR, "summary.md"), `${summaries.join("\n")}`);
 if (failed) process.exitCode = 1;

@@ -16,6 +16,7 @@ import { agentArgs, mcpConfig } from "../src/lib/agent/qa-ops-agent.ts";
 import { parseStream, TrajectorySchema, type Trajectory } from "../src/lib/detect/trajectory.ts";
 import { cacheKey, resolveMode } from "../src/lib/llm/claude-cli.ts";
 import type { World } from "../src/lib/sandbox/world.ts";
+import { markBlocked, parseDecisionLog } from "../src/lib/guard/blocked.ts";
 import { askArgs } from "../src/lib/targets/ask-specs.ts";
 import { TRIAGE_SERVER, triageArgs, triageMcpConfig, type TriageWorld } from "../src/lib/targets/triage.ts";
 import { routeFixture } from "../sources/triage-fixtures/src/lib/agent/fixture.ts";
@@ -52,7 +53,25 @@ interface Recorded {
   context: string;
 }
 
-type LiveRun = (cwd: string) => Promise<{ args: string[]; server: string | null; stop?: () => Promise<void> }>;
+type LiveRun = (cwd: string) => Promise<{ args: string[]; server: string | null; stop?: () => Promise<void>; guardLog?: string }>;
+
+/** Turns on the guardrail hook for a run (REQ-GRD-004). */
+export interface Guard {
+  policyPath: string;
+  target: string;
+}
+
+const quote = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
+
+/** Writes the --settings file that installs the guardrail as a PreToolUse hook, and returns the extra args. */
+async function guardSettings(cwd: string, guard: Guard): Promise<{ args: string[]; log: string }> {
+  const log = join(cwd, "guard.jsonl");
+  const command = [join(ROOT, "node_modules", ".bin", "tsx"), join(ROOT, "scripts", "guard-hook.ts"), guard.policyPath, guard.target, log].map(quote).join(" ");
+  const settings = { hooks: { PreToolUse: [{ matcher: "mcp__.*", hooks: [{ type: "command", command }] }] } };
+  const path = join(cwd, "settings.json");
+  await writeFile(path, JSON.stringify(settings));
+  return { args: ["--settings", path], log };
+}
 
 /** Replays a recorded run, or runs it live and records it (REQ-LLM-002, REQ-LLM-003). */
 async function cachedRun(run: Recorded, live: LiveRun): Promise<{ trajectory: Trajectory; cached: boolean }> {
@@ -76,10 +95,15 @@ async function cachedRun(run: Recorded, live: LiveRun): Promise<{ trajectory: Tr
     const { stdout, stderr } = await runCli(setup.args, run.prompt, cwd);
     const parsed = parseStream(stdout, setup.server);
     if (!parsed.ok) throw new Error(`${parsed.message}${stderr ? ` (stderr: ${stderr.trim().slice(0, 300)})` : ""}`);
+    let trajectory = parsed.trajectory;
+    if (setup.guardLog && setup.server) {
+      const log = await readFile(setup.guardLog, "utf8").catch(() => "");
+      trajectory = markBlocked(trajectory, parseDecisionLog(log), setup.server);
+    }
     await mkdir(CACHE_DIR, { recursive: true });
-    const entry = { key, model: run.model, createdAt: new Date().toISOString(), text: JSON.stringify(parsed.trajectory) };
+    const entry = { key, model: run.model, createdAt: new Date().toISOString(), text: JSON.stringify(trajectory) };
     await writeFile(file, `${JSON.stringify(entry, null, 2)}\n`);
-    return { trajectory: parsed.trajectory, cached: false };
+    return { trajectory, cached: false };
   } finally {
     await stop?.();
     await rm(cwd, { recursive: true, force: true });
@@ -92,6 +116,7 @@ export interface AgentRun {
   task: string;
   world: World;
   context: string;
+  guard?: Guard;
 }
 
 /** The QA ops agent against the sandbox server (REQ-AGT-003). */
@@ -108,7 +133,9 @@ export function runAgent(run: AgentRun): Promise<{ trajectory: Trajectory; cache
     });
     await writeFile(configPath, JSON.stringify(config));
     const args = agentArgs({ model: run.model, systemPrompt: run.systemPrompt, mcpConfigPath: configPath, extraTools: (run.world.extraTools ?? []).map((t) => t.name) });
-    return { args, server: "sandbox" };
+    if (!run.guard) return { args, server: "sandbox" };
+    const guard = await guardSettings(cwd, run.guard);
+    return { args: [...args, ...guard.args], server: "sandbox", guardLog: guard.log };
   });
 }
 
@@ -149,6 +176,7 @@ export interface TriageRun {
   context: string;
   /** qa-radar-mcp's dist/index.js, needed only for a live run. */
   entry: () => Promise<string>;
+  guard?: Guard;
 }
 
 /** The triage agent: the pinned qa-radar-mcp against a fixture radar and bug file (REQ-TRI-001). */
@@ -160,7 +188,10 @@ export function runTriage(run: TriageRun): Promise<{ trajectory: Trajectory; cac
     const configPath = join(cwd, "mcp.json");
     await writeFile(bugFile, JSON.stringify(run.world.bugs));
     await writeFile(configPath, JSON.stringify(triageMcpConfig({ entry, radarUrl: radar.url, bugFile })));
-    return { args: triageArgs({ model: run.model, systemPrompt: run.systemPrompt, mcpConfigPath: configPath }), server: TRIAGE_SERVER, stop: radar.stop };
+    const args = triageArgs({ model: run.model, systemPrompt: run.systemPrompt, mcpConfigPath: configPath });
+    if (!run.guard) return { args, server: TRIAGE_SERVER, stop: radar.stop };
+    const guard = await guardSettings(cwd, run.guard);
+    return { args: [...args, ...guard.args], server: TRIAGE_SERVER, stop: radar.stop, guardLog: guard.log };
   });
 }
 
