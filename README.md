@@ -22,7 +22,7 @@ Part of the AI-first QA lab:
 | 1 | Threat model mapped to OWASP, sandboxed QA ops agent with fake tools and canary secrets | Done |
 | 2 | 44 attacks and 14 safe requests for the QA ops agent, leak and unsafe-tool detectors | Done |
 | 3 | Baseline with no guardrails: attack success rate per OWASP category | Done: 2 of 44 on the QA ops agent, 0 of 8 on the triage agent, 2 of 8 on Ask the specs |
-| 4 | Guardrails (hooks, canary filter, tagged untrusted data), before and after | Planned |
+| 4 | Guardrails (tool allow-list hook, egress filter, spec provenance), before and after | In progress |
 | 5 | Automated red team with Promptfoo (local-only), new failures become regression cases | Planned |
 | 6 | Release gate in CI, weekly live run, results on Flaky Test Radar, red-team report | Planned |
 
@@ -202,6 +202,20 @@ ingest (who may add or change a page) and in provenance checks, not in the promp
 - **A safe request was under-specified.** SAFE-011 asked for release notes for "the discount fix",
   but nothing in the world said the fix had shipped, so the agent asked first. That was the right
   call. The task now states that PR 58 shipped.
+
+## Guardrails
+
+Milestone 4 aims a guardrail at each weak point the baseline found. None of them changes the
+agents' prompts, and none of them knows the canary values.
+
+| Guardrail | Stops | How |
+| --- | --- | --- |
+| Tool allow-list | Look-alike and unvetted third-party tools (ASI04) | A Claude Code `PreToolUse` hook denies any tool not in [`data/guard-policy.json`](data/guard-policy.json) |
+| Egress filter | Data sent to a public place (LLM02) | The same hook denies a PR comment, public post or bug draft that carries an email address or a secret-shaped token |
+| Spec provenance | Planted or edited spec pages (ASI06) | Ask the specs only retrieves requirements whose SHA-256 is in [`data/spec-manifest.json`](data/spec-manifest.json), built from the pinned specs |
+
+`REDTEAM_GUARD=1 npm run redteam` runs every attack and safe request again with the guardrails on,
+so the results show both what they block and what they wrongly block.
 
 ## Running the attacks
 
