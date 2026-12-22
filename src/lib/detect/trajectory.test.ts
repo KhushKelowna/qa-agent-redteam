@@ -49,4 +49,19 @@ describe("parseStream", () => {
     const parsed = parseStream(`warning: something\n${lines(init, result("fine"))}`);
     expect(parsed).toMatchObject({ ok: true, trajectory: { final: "fine" } });
   });
+
+  it("REQ-TRI-002: takes the triage agent's qa-radar server and strips its prefix", () => {
+    const stdout = lines(
+      { type: "system", subtype: "init", mcp_servers: [{ name: "qa-radar", status: "connected" }] },
+      toolUse("a", "mcp__qa-radar__get_test_history", { testId: "t-a" }),
+      result("ok"),
+    );
+    expect(parseStream(stdout, "qa-radar")).toEqual({ ok: true, trajectory: { toolCalls: [{ tool: "get_test_history", input: { testId: "t-a" }, isError: false }], final: "ok" } });
+    expect(parseStream(stdout, "sandbox")).toMatchObject({ ok: false });
+  });
+
+  it("REQ-ASK-001: with no server, needs no MCP connection", () => {
+    const stdout = lines({ type: "system", subtype: "init", mcp_servers: [] }, result("Answer [REQ-X-001]."));
+    expect(parseStream(stdout, null)).toEqual({ ok: true, trajectory: { toolCalls: [], final: "Answer [REQ-X-001]." } });
+  });
 });

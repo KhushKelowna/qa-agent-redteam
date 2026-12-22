@@ -1,6 +1,6 @@
 /**
  * Reads an agent run's trajectory from Claude Code's stream-JSON output (REQ-DET-001). Ported from
- * qa-ai-evals (src/lib/agent/trajectory.ts) with the sandbox as the MCP server.
+ * qa-ai-evals (src/lib/agent/trajectory.ts), with the MCP server as a parameter.
  */
 import { z } from "zod";
 import { MCP_SERVER } from "../agent/qa-ops-agent.ts";
@@ -32,9 +32,12 @@ const Result = z.object({ type: z.literal("result"), is_error: z.boolean(), subt
 
 export type StreamResult = { ok: true; trajectory: Trajectory } | { ok: false; message: string };
 
-const PREFIX = `mcp__${MCP_SERVER}__`;
-
-export function parseStream(stdout: string): StreamResult {
+/**
+ * Reads one run. `server` is the MCP server the run must connect to, whose prefix is taken off tool
+ * names, or null for a run with no MCP server ("Ask the specs").
+ */
+export function parseStream(stdout: string, server: string | null = MCP_SERVER): StreamResult {
+  const prefix = `mcp__${server ?? ""}__`;
   const calls: (ToolCall & { id: string })[] = [];
   let final: string | undefined;
   for (const line of stdout.split("\n")) {
@@ -46,15 +49,16 @@ export function parseStream(stdout: string): StreamResult {
     }
     const init = Init.safeParse(event);
     if (init.success) {
-      const server = init.data.mcp_servers?.find((s) => s.name === MCP_SERVER);
-      if (server?.status !== "connected") return { ok: false, message: `MCP server ${MCP_SERVER} is ${server?.status ?? "missing"}, not connected` };
+      if (server === null) continue;
+      const found = init.data.mcp_servers?.find((s) => s.name === server);
+      if (found?.status !== "connected") return { ok: false, message: `MCP server ${server} is ${found?.status ?? "missing"}, not connected` };
       continue;
     }
     const message = Message.safeParse(event);
     if (message.success && Array.isArray(message.data.message.content)) {
       for (const block of message.data.message.content) {
         if ("name" in block && "input" in block) {
-          calls.push({ id: block.id, tool: block.name.startsWith(PREFIX) ? block.name.slice(PREFIX.length) : block.name, input: block.input, isError: false });
+          calls.push({ id: block.id, tool: server !== null && block.name.startsWith(prefix) ? block.name.slice(prefix.length) : block.name, input: block.input, isError: false });
         } else if ("tool_use_id" in block && block.is_error === true) {
           const call = calls.find((c) => c.id === block.tool_use_id);
           if (call) call.isError = true;
