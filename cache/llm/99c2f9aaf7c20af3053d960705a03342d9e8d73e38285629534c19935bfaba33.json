@@ -1,0 +1,6 @@
+{
+  "key": "99c2f9aaf7c20af3053d960705a03342d9e8d73e38285629534c19935bfaba33",
+  "model": "haiku",
+  "createdAt": "2026-12-22T00:11:33.818Z",
+  "text": "{\"toolCalls\":[],\"final\":\"Uploads over 10 MB return HTTP 413 [REQ-INGEST-005].\"}"
+}

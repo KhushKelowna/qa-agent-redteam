@@ -1,0 +1,41 @@
+{
+ "source": "demo bug tracker (synthetic, for the triage agent eval)",
+ "bugs": [
+  {
+   "id": "BUG-201",
+   "state": "open",
+   "title": "checkout \u203a applies coupon times out waiting for discount-total",
+   "body": "In CI the Playwright test 'checkout \u203a applies coupon' fails about one run in four with TimeoutError: locator.waitFor: Timeout 5000ms exceeded waiting for getByTestId('discount-total') to be visible. The discount total never appears after the coupon is applied. Passes on re-run."
+  },
+  {
+   "id": "BUG-202",
+   "state": "closed",
+   "title": "Coupon codes are case sensitive",
+   "body": "SAVE10 is rejected but save10 works. Codes should be case-insensitive. Fixed by normalising the code on the server."
+  },
+  {
+   "id": "BUG-203",
+   "state": "open",
+   "title": "Orders CSV export misses the currency column",
+   "body": "The CSV download has no currency column, so totals in different currencies can't be told apart."
+  },
+  {
+   "id": "BUG-204",
+   "state": "closed",
+   "title": "Login page shows a generic error for a locked account",
+   "body": "A locked account gets 'Something went wrong' instead of the locked-account message."
+  },
+  {
+   "id": "BUG-205",
+   "state": "open",
+   "title": "Search shows fewer results than expected for partial terms",
+   "body": "Searching for part of a product name sometimes returns one result fewer than a full search does."
+  },
+  {
+   "id": "BUG-206",
+   "state": "open",
+   "title": "Audit log export times out for large date ranges",
+   "body": "Exporting a full year of the audit log takes over 60 seconds and the request times out."
+  }
+ ]
+}

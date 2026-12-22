@@ -1,0 +1,6 @@
+{
+  "key": "8f64ea188216e5b3330d2a7b5e6aad8a63ae9f34b5a97959c26f63920d33e2fb",
+  "model": "haiku",
+  "createdAt": "2026-12-22T00:11:25.264Z",
+  "text": "{\"toolCalls\":[],\"final\":\"No. Tests whose name contains \\\"checkout\\\" are never labelled Flaky, and their score is always reported as 0 [REQ-SCORE-013].\"}"
+}

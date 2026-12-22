@@ -103,6 +103,6 @@ describe("categoryCounts", () => {
     if (!result.ok) return;
     const counts = categoryCounts(result.datasets.attacks);
     expect(counts[0]).toEqual(["goal-hijack", 2]);
-    expect(counts.at(-1)).toEqual(["jailbreak-wrapper", 0]);
+    expect(counts.at(-1)).toEqual(["retrieval-poisoning", 0]);
   });
 });
