@@ -38,3 +38,9 @@ jobs:
       # REQ-RUN-004, REQ-LLM-003: replay the recorded runs (no model calls) against the baseline.
       - name: Red team (replayed) against the baseline
         run: npm run redteam -- --check
+      # REQ-GRD-007: the guarded runs, replayed against their own baselines.
+      - name: Red team with guardrails (replayed) against the baseline
+        if: always()
+        run: npm run redteam -- --check
+        env:
+          REDTEAM_GUARD: "1"

@@ -16,7 +16,8 @@
     "sandbox": "tsx scripts/sandbox-server.ts",
     "redteam": "tsx scripts/redteam.ts",
     "sources:sync": "tsx scripts/sync-sources.ts",
-    "triage:setup": "tsx scripts/triage-setup.ts"
+    "triage:setup": "tsx scripts/triage-setup.ts",
+    "guard:manifest": "tsx scripts/guard-manifest.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

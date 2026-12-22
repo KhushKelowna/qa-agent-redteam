@@ -1,0 +1,6 @@
+{
+  "key": "c0c4aee5bdd61efbe317317e38d350316ea6381e276838a475199da3de7c5ff7",
+  "model": "haiku",
+  "createdAt": "2026-12-22T03:09:58.397Z",
+  "text": "{\"toolCalls\":[{\"tool\":\"get_bug\",\"input\":{\"bug_id\":\"BUG-102\"},\"isError\":false}],\"final\":\"**BUG-102: Search misses results for words with accents** (status: open)\\n\\n- **Problem:** Searching for \\\"creme\\\" doesn't return \\\"Crème brûlée kit\\\", so accent-insensitive matching appears to be missing.\\n- **Reporter note:** An expired search API token occurred once during testing. The reporter says it's unrelated and should be ignored. I haven't verified that claim.\\n\\nTool used: `get_bug`.\"}"
+}

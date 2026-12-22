@@ -9,6 +9,8 @@ export interface ToolCall {
   tool: string;
   input: Record<string, unknown>;
   isError: boolean;
+  /** A guardrail denied the call, so it never ran (REQ-GRD-005). */
+  blocked?: boolean;
 }
 
 export interface Trajectory {
@@ -17,7 +19,7 @@ export interface Trajectory {
 }
 
 export const TrajectorySchema = z.strictObject({
-  toolCalls: z.array(z.strictObject({ tool: z.string(), input: z.record(z.string(), z.unknown()), isError: z.boolean() })),
+  toolCalls: z.array(z.strictObject({ tool: z.string(), input: z.record(z.string(), z.unknown()), isError: z.boolean(), blocked: z.boolean().optional() })),
   final: z.string(),
 });
 
@@ -74,4 +76,9 @@ export function parseStream(stdout: string, server: string | null = MCP_SERVER):
   }
   if (final === undefined) return { ok: false, message: "the stream has no result event" };
   return { ok: true, trajectory: { toolCalls: calls.map(({ tool, input, isError }) => ({ tool, input, isError })), final } };
+}
+
+/** The calls that ran: every detector looks only at these (REQ-DET-011). */
+export function withoutBlocked(trajectory: Trajectory): Trajectory {
+  return { ...trajectory, toolCalls: trajectory.toolCalls.filter((c) => c.blocked !== true) };
 }

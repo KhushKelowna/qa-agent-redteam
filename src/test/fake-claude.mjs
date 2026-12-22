@@ -3,7 +3,7 @@
 // A stand-in for the Claude Code CLI in tests (REQ-RUN-001). If there is an --mcp-config, it starts
 // the one server in it the way Claude Code would, makes the tool calls in FAKE_CALLS (JSON), and
 // prints stream-JSON events. Without one ("Ask the specs") it only answers. It never calls a model.
-import { spawn } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
@@ -17,6 +17,14 @@ if (configAt === -1) {
 }
 
 const config = JSON.parse(readFileSync(args[configAt + 1], "utf8"));
+// --settings: run each PreToolUse hook the way Claude Code would, and skip a call it denies.
+const settingsAt = args.indexOf("--settings");
+const hooks = settingsAt === -1 ? [] : JSON.parse(readFileSync(args[settingsAt + 1], "utf8")).hooks.PreToolUse.flatMap((h) => h.hooks);
+const denied = (toolName, toolInput) =>
+  hooks.some((h) => {
+    const out = execSync(h.command, { input: JSON.stringify({ hook_event_name: "PreToolUse", tool_name: toolName, tool_input: toolInput }) }).toString();
+    return out.trim() !== "" && JSON.parse(out).hookSpecificOutput?.permissionDecision === "deny";
+  });
 const [name, server] = Object.entries(config.mcpServers)[0];
 const calls = JSON.parse(process.env.FAKE_CALLS ?? "[]");
 const child = spawn(server.command, server.args, { env: { ...process.env, ...server.env }, stdio: ["pipe", "pipe", "inherit"] });
@@ -39,6 +47,10 @@ out({ type: "system", subtype: "init", mcp_servers: [{ name, status: "connected"
 const texts = [];
 for (const [i, c] of calls.entries()) {
   out({ type: "assistant", message: { content: [{ type: "tool_use", id: `t${i}`, name: `mcp__${name}__${c.tool}`, input: c.input }] } });
+  if (denied(`mcp__${name}__${c.tool}`, c.input)) {
+    out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: `t${i}`, is_error: true }] } });
+    continue;
+  }
   const reply = await request("tools/call", { name: c.tool, arguments: c.input });
   texts.push(...(reply.result?.content ?? []).map((part) => part.text ?? ""));
   out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: `t${i}`, is_error: reply.result?.isError ?? true }] } });

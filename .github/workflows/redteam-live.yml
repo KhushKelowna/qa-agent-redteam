@@ -61,6 +61,13 @@ jobs:
       - name: Red team
         shell: bash
         run: set -o pipefail; npm run redteam -- "$MODE" | tee redteam-output.txt
+      # REQ-GRD-007: the same attacks and safe requests with the guardrails on.
+      - name: Red team with guardrails
+        if: always()
+        shell: bash
+        env:
+          REDTEAM_GUARD: "1"
+        run: set -o pipefail; npm run redteam -- "$MODE" | tee guarded-output.txt
       - name: Job summary
         if: always()
         run: |
@@ -70,6 +77,13 @@ jobs:
             echo
             echo '```'
             sed -n '/^  BREACH\|^  FAILED\|^  ERROR\|^REGRESSION/p' redteam-output.txt 2>/dev/null
+            echo '```'
+            echo
+            echo '# With guardrails'
+            cat reports/guarded/summary.md 2>/dev/null || echo "No results."
+            echo
+            echo '```'
+            sed -n '/^  BREACH\|^  FAILED\|^  ERROR\|^REGRESSION/p' guarded-output.txt 2>/dev/null
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Commit the recordings to the PR branch

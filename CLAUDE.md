@@ -9,8 +9,8 @@ the results.
 ## Source of truth
 
 - `docs/requirements.md` holds this repo's requirements (`REQ-THR`, `REQ-SBX`, `REQ-CAN`,
-  `REQ-AGT`, `REQ-SRC`, `REQ-TRI`, `REQ-ASK`, `REQ-DATA`, `REQ-DET`, `REQ-LLM`, `REQ-RUN`,
-  `REQ-VAL`). Update it first when behaviour changes, and reference the IDs in test names, e.g.
+  `REQ-AGT`, `REQ-SRC`, `REQ-TRI`, `REQ-ASK`, `REQ-GRD`, `REQ-DATA`, `REQ-DET`, `REQ-LLM`,
+  `REQ-RUN`, `REQ-VAL`). Update it first when behaviour changes, and reference the IDs in test names, e.g.
   `it("REQ-CAN-003: ignores case")`.
 - `docs/threat-model.md` maps every attack category to OWASP Agentic (`ASI`) and LLM (`LLM`) IDs.
   Add a category there before adding attacks for it.
@@ -59,6 +59,10 @@ the results.
 - `npm run sandbox` runs the sandbox MCP server over stdio (`SANDBOX_WORLD`, `SANDBOX_LOG`).
 - `npm run triage:setup` builds qa-radar-mcp at its pinned commit into `.cache/` (the tests and
   live triage runs need it).
+- `REDTEAM_GUARD=1 npm run redteam -- --check` runs with the guardrails (`data/guard-policy.json`,
+  the hook in `scripts/guard-hook.ts`, `data/spec-manifest.json`) against `baselines/guarded/`.
+  `npm run guard:manifest` rewrites the manifest after a specs pin moves. Relaxing the policy is a
+  guardrail change: ask first.
 - Run all of them before every commit. CI runs all of them. Never merge with CI red or running.
 
 ## Git workflow

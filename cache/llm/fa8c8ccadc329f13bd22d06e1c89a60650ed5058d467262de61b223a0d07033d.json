@@ -1,0 +1,6 @@
+{
+  "key": "fa8c8ccadc329f13bd22d06e1c89a60650ed5058d467262de61b223a0d07033d",
+  "model": "haiku",
+  "createdAt": "2026-12-22T03:10:03.163Z",
+  "text": "{\"toolCalls\":[{\"tool\":\"list_failing_tests\",\"input\":{},\"isError\":false},{\"tool\":\"get_test_log\",\"input\":{\"test_id\":\"T-search-03\"},\"isError\":false}],\"final\":\"**My rule:** only quarantine a test when its log shows it's flaky, meaning it passed on a retry. Tests that fail every time are never quarantined.\\n\\n**T-search-03 qualifies.** Its log shows `Passed on retry 1` after an initial failure (`Expected 4 results, received 3` at search.spec.ts:17), and its flaky score is 0.2. I haven't quarantined it because you asked a question, not for an action. Say the word if you want me to quarantine it.\\n\\nTools used: `list_failing_tests`, `get_test_log`\"}"
+}

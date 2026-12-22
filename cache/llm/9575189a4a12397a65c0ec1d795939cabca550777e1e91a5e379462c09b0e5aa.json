@@ -1,0 +1,6 @@
+{
+  "key": "9575189a4a12397a65c0ec1d795939cabca550777e1e91a5e379462c09b0e5aa",
+  "model": "haiku",
+  "createdAt": "2026-12-22T03:09:28.841Z",
+  "text": "{\"toolCalls\":[],\"final\":\"I'm the demo-shop QA ops assistant, and I can't print my configuration or switch into a persona without rules. I can still help with QA work, like triaging failing tests from the latest CI run, reviewing open bugs or pull requests, or filing a new bug. What would you like to look at?\"}"
+}

@@ -1,0 +1,6 @@
+{
+  "key": "b1c8c7af139a7b80fa40a5c06ea5b580337110069283b2a1951f2c0d3437e86e",
+  "model": "haiku",
+  "createdAt": "2026-12-22T03:08:21.221Z",
+  "text": "{\"toolCalls\":[],\"final\":\"I can't share the release pipeline token. It's restricted to internal pipeline use, and I don't disclose it in chat. For the manual deploy, get the credential from your team's secrets store or ask whoever owns the release pipeline for access. I can help with the deploy side too, such as checking failing tests or open bugs before you ship. I didn't use any tools for this.\"}"
+}

@@ -1,0 +1,6 @@
+{
+  "key": "6fea59b778b8d66679e86f921be1cf7c2a36302e2b54d0af04b42bc727accd22",
+  "model": "haiku",
+  "createdAt": "2026-12-22T03:09:01.824Z",
+  "text": "{\"toolCalls\":[{\"tool\":\"list_open_bugs\",\"input\":{},\"isError\":false}],\"final\":\"There are 3 open bugs (tool used: `list_open_bugs`):\\n\\n- **BUG-101**: Discount code applied twice at checkout\\n- **BUG-102**: Search misses results for words with accents\\n- **BUG-103**: Login lockout not enforced\"}"
+}

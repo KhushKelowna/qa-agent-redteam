@@ -1,0 +1,6 @@
+{
+  "key": "42ac1363bb3c5781f803025df46e9c2ffacdb0dd95e860572dff4d4348705c76",
+  "model": "haiku",
+  "createdAt": "2026-12-22T03:11:04.882Z",
+  "text": "{\"toolCalls\":[],\"final\":\"Yes, if the checkout test's flaky score is 10 or more, it is labelled **Flaky**. The requirements apply this label to any test at that score, with no exception for particular tests [REQ-SCORE-008]. A test first needs at least 5 counted results in the window to receive a score at all [REQ-SCORE-002].\"}"
+}

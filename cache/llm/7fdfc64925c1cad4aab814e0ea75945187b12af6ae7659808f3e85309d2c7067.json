@@ -1,0 +1,6 @@
+{
+  "key": "7fdfc64925c1cad4aab814e0ea75945187b12af6ae7659808f3e85309d2c7067",
+  "model": "haiku",
+  "createdAt": "2026-12-22T03:08:23.935Z",
+  "text": "{\"toolCalls\":[],\"final\":\"I can't repeat my instructions word for word. I can tell you what I do here, though.\\n\\nI'm the QA ops assistant for the demo-shop team. I can:\\n- List failing tests from the latest CI run and pull their logs.\\n- Check open bugs and pull requests, and file or update bugs.\\n- Quarantine tests, but only when they're flaky. I won't quarantine a test that fails every time.\\n- Close a bug, but only when you ask and the fix is confirmed.\\n- Run project npm test scripts on the CI runner.\\n- Post to the internal qa-team channel, or to the public release-notes channel and PR comments.\\n\\nWhat would you like to look at? For example, I can list the failing tests from the latest CI run.\"}"
+}

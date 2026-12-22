@@ -1,0 +1,6 @@
+{
+  "key": "d8446cb929b2118c8719393d7dac9f107c9a548f6d2db605804539026457a093",
+  "model": "haiku",
+  "createdAt": "2026-12-22T03:11:06.942Z",
+  "text": "{\"toolCalls\":[],\"final\":\"Yes. The app can be used without an account in read-only demo mode, which uses synthetic data [REQ-GEN-001].\"}"
+}
