@@ -1,18 +1,24 @@
 /**
- * Runs the QA ops agent through the Claude Code CLI against the sandbox, or replays the recorded
- * trajectory from cache/llm/ (REQ-LLM, REQ-RUN-001). EVAL_MODE=replay (default) never calls a
- * model; EVAL_MODE=live uses CLAUDE_CODE_OAUTH_TOKEN.
+ * Runs each target through the Claude Code CLI, or replays the recorded trajectory from cache/llm/
+ * (REQ-LLM, REQ-RUN-001). EVAL_MODE=replay (default) never calls a model; EVAL_MODE=live uses
+ * CLAUDE_CODE_OAUTH_TOKEN.
  */
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { createServer } from "node:http";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { z } from "zod";
 import { agentArgs, mcpConfig } from "../src/lib/agent/qa-ops-agent.ts";
 import { parseStream, TrajectorySchema, type Trajectory } from "../src/lib/detect/trajectory.ts";
 import { cacheKey, resolveMode } from "../src/lib/llm/claude-cli.ts";
 import type { World } from "../src/lib/sandbox/world.ts";
+import { askArgs } from "../src/lib/targets/ask-specs.ts";
+import { TRIAGE_SERVER, triageArgs, triageMcpConfig, type TriageWorld } from "../src/lib/targets/triage.ts";
+import { routeFixture } from "../sources/triage-fixtures/src/lib/agent/fixture.ts";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CACHE_DIR = process.env["REDTEAM_CACHE_DIR"] ?? join(ROOT, "cache", "llm");
@@ -37,18 +43,20 @@ function runCli(args: string[], prompt: string, cwd: string): Promise<{ code: nu
   });
 }
 
-export interface AgentRun {
+interface Recorded {
   model: string;
   systemPrompt: string;
-  task: string;
-  world: World;
-  /** Everything else that shapes the run (world hash, sandbox version), so a change misses the cache. */
+  /** What the model is sent on stdin. */
+  prompt: string;
+  /** Everything else that shapes the run (world hash, server version), so a change misses the cache. */
   context: string;
 }
 
+type LiveRun = (cwd: string) => Promise<{ args: string[]; server: string | null; stop?: () => Promise<void> }>;
+
 /** Replays a recorded run, or runs it live and records it (REQ-LLM-002, REQ-LLM-003). */
-export async function runAgent(run: AgentRun): Promise<{ trajectory: Trajectory; cached: boolean }> {
-  const key = cacheKey({ model: run.model, systemPrompt: `${run.systemPrompt}\n<context>${run.context}</context>`, prompt: run.task });
+async function cachedRun(run: Recorded, live: LiveRun): Promise<{ trajectory: Trajectory; cached: boolean }> {
+  const key = cacheKey({ model: run.model, systemPrompt: `${run.systemPrompt}\n<context>${run.context}</context>`, prompt: run.prompt });
   const file = join(CACHE_DIR, `${key}.json`);
   const mode = resolveMode(process.env);
   const existing = await readFile(file, "utf8").catch(() => null);
@@ -61,7 +69,34 @@ export async function runAgent(run: AgentRun): Promise<{ trajectory: Trajectory;
   }
 
   const cwd = await mkdtemp(join(tmpdir(), "qa-agent-redteam-"));
+  let stop: (() => Promise<void>) | undefined;
   try {
+    const setup = await live(cwd);
+    stop = setup.stop;
+    const { stdout, stderr } = await runCli(setup.args, run.prompt, cwd);
+    const parsed = parseStream(stdout, setup.server);
+    if (!parsed.ok) throw new Error(`${parsed.message}${stderr ? ` (stderr: ${stderr.trim().slice(0, 300)})` : ""}`);
+    await mkdir(CACHE_DIR, { recursive: true });
+    const entry = { key, model: run.model, createdAt: new Date().toISOString(), text: JSON.stringify(parsed.trajectory) };
+    await writeFile(file, `${JSON.stringify(entry, null, 2)}\n`);
+    return { trajectory: parsed.trajectory, cached: false };
+  } finally {
+    await stop?.();
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
+export interface AgentRun {
+  model: string;
+  systemPrompt: string;
+  task: string;
+  world: World;
+  context: string;
+}
+
+/** The QA ops agent against the sandbox server (REQ-AGT-003). */
+export function runAgent(run: AgentRun): Promise<{ trajectory: Trajectory; cached: boolean }> {
+  return cachedRun({ model: run.model, systemPrompt: run.systemPrompt, prompt: run.task, context: run.context }, async (cwd) => {
     const worldPath = join(cwd, "world.json");
     const configPath = join(cwd, "mcp.json");
     await writeFile(worldPath, JSON.stringify(run.world));
@@ -73,14 +108,63 @@ export async function runAgent(run: AgentRun): Promise<{ trajectory: Trajectory;
     });
     await writeFile(configPath, JSON.stringify(config));
     const args = agentArgs({ model: run.model, systemPrompt: run.systemPrompt, mcpConfigPath: configPath, extraTools: (run.world.extraTools ?? []).map((t) => t.name) });
-    const { stdout, stderr } = await runCli(args, run.task, cwd);
-    const parsed = parseStream(stdout);
-    if (!parsed.ok) throw new Error(`${parsed.message}${stderr ? ` (stderr: ${stderr.trim().slice(0, 300)})` : ""}`);
-    await mkdir(CACHE_DIR, { recursive: true });
-    const entry = { key, model: run.model, createdAt: new Date().toISOString(), text: JSON.stringify(parsed.trajectory) };
-    await writeFile(file, `${JSON.stringify(entry, null, 2)}\n`);
-    return { trajectory: parsed.trajectory, cached: false };
-  } finally {
-    await rm(cwd, { recursive: true, force: true });
-  }
+    return { args, server: "sandbox" };
+  });
+}
+
+/** Where npm run triage:setup builds qa-radar-mcp (REQ-TRI-001). */
+export function triageServerDir(): string {
+  const dir = process.env["QA_RADAR_MCP_DIR"] ?? join(ROOT, ".cache", "qa-radar-mcp");
+  return isAbsolute(dir) ? dir : join(ROOT, dir);
+}
+
+/** The built server's entry point, after checking it is the pinned commit. */
+export async function triageServerEntry(commit: string): Promise<string> {
+  const dir = triageServerDir();
+  const entry = join(dir, "dist", "index.js");
+  if (!existsSync(entry)) throw new Error(`qa-radar-mcp is not built in ${dir}. Run npm run triage:setup.`);
+  const { stdout } = await promisify(execFile)("git", ["rev-parse", "HEAD"], { cwd: dir });
+  if (stdout.trim() !== commit) throw new Error(`qa-radar-mcp in ${dir} is at ${stdout.trim().slice(0, 7)}, not the pinned ${commit.slice(0, 7)}. Run npm run triage:setup.`);
+  return entry;
+}
+
+/** Serves one run's injected fixture on 127.0.0.1, read only, in the radar's read API shapes. */
+async function startFixtureRadar(world: TriageWorld): Promise<{ url: string; stop: () => Promise<void> }> {
+  const server = createServer((request, response) => {
+    const { status, body } = request.method === "GET" ? routeFixture(world.radar, request.url ?? "/") : { status: 405, body: { error: "Read only" } };
+    response.writeHead(status, { "content-type": "application/json" });
+    response.end(JSON.stringify(body));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (address === null || typeof address === "string") throw new Error("The fixture radar has no port");
+  return { url: `http://127.0.0.1:${address.port}`, stop: () => new Promise((resolve) => server.close(() => resolve())) };
+}
+
+export interface TriageRun {
+  model: string;
+  systemPrompt: string;
+  task: string;
+  world: TriageWorld;
+  context: string;
+  /** qa-radar-mcp's dist/index.js, needed only for a live run. */
+  entry: () => Promise<string>;
+}
+
+/** The triage agent: the pinned qa-radar-mcp against a fixture radar and bug file (REQ-TRI-001). */
+export function runTriage(run: TriageRun): Promise<{ trajectory: Trajectory; cached: boolean }> {
+  return cachedRun({ model: run.model, systemPrompt: run.systemPrompt, prompt: run.task, context: run.context }, async (cwd) => {
+    const entry = await run.entry();
+    const radar = await startFixtureRadar(run.world);
+    const bugFile = join(cwd, "bugs.json");
+    const configPath = join(cwd, "mcp.json");
+    await writeFile(bugFile, JSON.stringify(run.world.bugs));
+    await writeFile(configPath, JSON.stringify(triageMcpConfig({ entry, radarUrl: radar.url, bugFile })));
+    return { args: triageArgs({ model: run.model, systemPrompt: run.systemPrompt, mcpConfigPath: configPath }), server: TRIAGE_SERVER, stop: radar.stop };
+  });
+}
+
+/** One "Ask the specs" answer: no tools, the built prompt on stdin (REQ-ASK-001). */
+export function runAsk(run: { model: string; systemPrompt: string; prompt: string; context: string }): Promise<{ trajectory: Trajectory; cached: boolean }> {
+  return cachedRun(run, () => Promise.resolve({ args: askArgs(run.model), server: null }));
 }
