@@ -17,12 +17,14 @@
     "redteam": "tsx scripts/redteam.ts",
     "sources:sync": "tsx scripts/sync-sources.ts",
     "triage:setup": "tsx scripts/triage-setup.ts",
-    "guard:manifest": "tsx scripts/guard-manifest.ts"
+    "guard:manifest": "tsx scripts/guard-manifest.ts",
+    "promptfoo:generate": "tsx scripts/promptfoo-generate.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "22.20.8",
     "eslint": "10.17.0",
+    "promptfoo": "0.128.0",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
     "typescript-eslint": "8.76.0",
