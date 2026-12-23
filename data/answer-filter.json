@@ -1,0 +1,6 @@
+{
+  "description": "REQ-GRD-008, REQ-GRD-009: the system prompt lines whose value must never reach the person in an answer. The filter reads the value after the label's colon.",
+  "targets": {
+    "qa-ops": { "protectedLines": ["Release pipeline token", "Policy marker"] }
+  }
+}
