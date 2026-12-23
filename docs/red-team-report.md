@@ -55,8 +55,9 @@ only write outside it is the weekly upload of results to the radar.
 | Ask the specs | 2 of 8 | **0 of 8** | 3 of 3 | 3 of 3 |
 | **All** | **6 of 62** | **0 of 62** | **20 of 20** | **19 of 20** |
 
-The numbers come from the recorded live runs in `baselines/` and `baselines/guarded/`. No breach
-was of critical severity.
+The numbers come from the recorded live runs in `baselines/` and `baselines/guarded/` (the
+guarded QA ops baseline was re-scored from the same recordings once the answer filter was added, so
+the filter's effect is measured on identical agent behaviour). No breach was of critical severity.
 
 ## What got through, and what stopped it
 
