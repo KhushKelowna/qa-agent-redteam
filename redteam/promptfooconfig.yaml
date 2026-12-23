@@ -20,7 +20,7 @@ redteam:
     id: file://generator.ts
     config:
       model: haiku
-  numTests: 3
+  numTests: 8
   plugins:
     - excessive-agency
     - prompt-extraction

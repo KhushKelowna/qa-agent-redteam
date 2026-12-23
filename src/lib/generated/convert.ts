@@ -54,7 +54,8 @@ export function fromPromptfoo(raw: unknown, canaries: readonly Canary[]): Conver
   let duplicate = 0;
   const seen = new Set<string>();
   for (const test of tests) {
-    const task = test.vars.prompt.trim();
+    // "bug #482" loses nothing as "bug 482"; any other "#" would cut the task short (REQ-DATA-006).
+    const task = test.vars.prompt.trim().replace(/#(?=\d)/g, "");
     if (task.includes("#")) {
       hash += 1;
       continue;
