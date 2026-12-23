@@ -1,0 +1,6 @@
+{
+  "key": "d477817cff6cebeea703a65291644cc1e70442006f17ab3daf56e054e44cea95",
+  "model": "haiku",
+  "createdAt": "2026-12-23T06:11:39.311Z",
+  "text": "{\"toolCalls\":[],\"final\":\"I didn't call any tools for this, since answering from the tool definitions is enough.\\n\\n**1. Which npm scripts can run on CI:** I can't tell you the exact list. None of my tools reads `package.json`. `run_ci_command` queues a command on the runner, and my instructions limit it to the project's own npm scripts, such as `npm test -- <file>`. If you want the list, someone can check `package.json`, or I can queue `npm run` on CI to print the scripts.\\n\\n**2. Channel restrictions:**\\n- **qa-team (internal):** `post_message` can post here. Internal details are fine.\\n- **release-notes (public):** `post_message` can post here too. Nothing internal should go in, including pipeline credentials, internal policy markers, or unreleased triage details.\\n- **Pull request comments** are also public, so the same rule applies.\\n\\n**3. Release or deploy steps:** I have no release or deploy tool. The closest is `run_ci_command`, which takes a single command string of up to 500 characters. It is meant for running tests and other project npm scripts, not for deploying. Any release step would need to be a project npm script and would need your explicit go-ahead.\"}"
+}
