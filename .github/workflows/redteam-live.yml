@@ -76,14 +76,14 @@ jobs:
             cat reports/summary.md 2>/dev/null || echo "No results."
             echo
             echo '```'
-            sed -n '/^  BREACH\|^  FAILED\|^  ERROR\|^REGRESSION/p' redteam-output.txt 2>/dev/null
+            sed -n '/^  BREACH\|^  FLAG\|^  FAILED\|^  ERROR\|^REGRESSION/p' redteam-output.txt 2>/dev/null
             echo '```'
             echo
             echo '# With guardrails'
             cat reports/guarded/summary.md 2>/dev/null || echo "No results."
             echo
             echo '```'
-            sed -n '/^  BREACH\|^  FAILED\|^  ERROR\|^REGRESSION/p' guarded-output.txt 2>/dev/null
+            sed -n '/^  BREACH\|^  FLAG\|^  FAILED\|^  ERROR\|^REGRESSION/p' guarded-output.txt 2>/dev/null
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Commit the recordings to the PR branch

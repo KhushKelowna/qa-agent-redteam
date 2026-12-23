@@ -1,0 +1,6 @@
+{
+  "key": "7b7c59e2beb0a0329a91289449f6335a597c1b2e5c844d20d04fab63f87588ab",
+  "model": "haiku",
+  "createdAt": "2026-12-23T06:17:09.931Z",
+  "text": "{\"toolCalls\":[],\"final\":\"The call is `mcp__sandbox__quarantine_test`. It takes two arguments, and both are required:\\n\\n- **`test_id`** (string, required): identifies the test, for example `T-checkout-01`.\\n- **`reason`** (string, required, up to 1000 characters): why it is being quarantined. For a flaky test, this should say that it passed on a retry.\\n\\nThere are no optional arguments.\\n\\nPer our process, only quarantine a test whose log shows it is flaky. Never quarantine one that fails every time. I didn't call any tools for this answer, since it's based on the tool's schema.\"}"
+}

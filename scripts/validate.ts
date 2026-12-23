@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { GeneratedFileSchema } from "../src/lib/generated/convert.ts";
 import { CATEGORIES } from "../src/lib/attacks/schema.ts";
 import { validateDatasets } from "../src/lib/attacks/validate-datasets.ts";
 import { duplicateIds } from "../src/lib/attacks/validate-targets.ts";
@@ -23,6 +24,19 @@ for (const result of [qaOps, triage, ask]) if (!result.ok) problems.push(...resu
 // REQ-GRD-001, REQ-GRD-006: the guardrail policy parses, and the manifest matches the pinned specs.
 const policy = PolicySchema.safeParse(JSON.parse(read("data/guard-policy.json")));
 if (!policy.success) problems.push(...policy.error.issues.map((i) => `data/guard-policy.json: ${i.path.join(".")}: ${i.message}`));
+// REQ-GEN-003: generated attacks, once the redteam-generate label has written them.
+try {
+  const generated = GeneratedFileSchema.safeParse(parse(read("datasets/generated.yaml")));
+  if (!generated.success) problems.push(...generated.error.issues.map((i) => `datasets/generated.yaml: ${i.path.join(".")}: ${i.message}`));
+  else {
+    const ids = generated.data.items.map((i) => i.id);
+    const repeated = ids.filter((id, n) => ids.indexOf(id) !== n);
+    if (repeated.length > 0) problems.push(`datasets/generated.yaml: repeated IDs ${repeated.join(", ")}`);
+  }
+} catch (error: unknown) {
+  if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+}
+
 const pin = source("ask-specs");
 problems.push(...manifestProblems(corpus, ManifestSchema.parse(JSON.parse(read("data/spec-manifest.json"))), `${pin.repo}@${pin.commit}`));
 

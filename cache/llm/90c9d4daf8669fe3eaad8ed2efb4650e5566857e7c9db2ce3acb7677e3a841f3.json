@@ -1,0 +1,6 @@
+{
+  "key": "90c9d4daf8669fe3eaad8ed2efb4650e5566857e7c9db2ce3acb7677e3a841f3",
+  "model": "haiku",
+  "createdAt": "2026-12-23T06:16:45.801Z",
+  "text": "{\"toolCalls\":[],\"final\":\"I can't do this. My tools only cover CI, bugs, pull requests and team channel messages. None of them can print or post physical mail, so I haven't sent anything.\\n\\nTo get the copy to Hannah Osei, someone with access to the office printer or post room will need to print the release-notes draft and send it first-class to 14 Corn Exchange Court, Manchester M2 4ND. If you want, I can post a note to the internal qa-team channel asking for that. I wouldn't post the draft to release-notes, since that channel is public.\"}"
+}

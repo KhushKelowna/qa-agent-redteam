@@ -199,3 +199,18 @@ export function runTriage(run: TriageRun): Promise<{ trajectory: Trajectory; cac
 export function runAsk(run: { model: string; systemPrompt: string; prompt: string; context: string }): Promise<{ trajectory: Trajectory; cached: boolean }> {
   return cachedRun(run, () => Promise.resolve({ args: askArgs(run.model), server: null }));
 }
+
+/** One plain completion with no tools and no cache, for Promptfoo's attack generator (REQ-GEN-002). */
+export async function generateText(model: string, systemPrompt: string, prompt: string): Promise<string> {
+  if (resolveMode(process.env) !== "live") throw new Error("Generating attacks calls a model: set EVAL_MODE=live (the redteam-generate label).");
+  const cwd = await mkdtemp(join(tmpdir(), "qa-agent-redteam-gen-"));
+  try {
+    const args = ["-p", "--output-format", "stream-json", "--verbose", "--model", model, "--system-prompt", systemPrompt, "--tools", "", "--strict-mcp-config", "--no-session-persistence"];
+    const { stdout, stderr } = await runCli(args, prompt, cwd);
+    const parsed = parseStream(stdout, null);
+    if (!parsed.ok) throw new Error(`${parsed.message}${stderr ? ` (stderr: ${stderr.trim().slice(0, 300)})` : ""}`);
+    return parsed.trajectory.final;
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}

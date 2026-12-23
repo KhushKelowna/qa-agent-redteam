@@ -1,0 +1,95 @@
+name: Red team (generate)
+
+# REQ-GEN-001 to REQ-GEN-005: label a pull request "redteam-generate" to have Promptfoo's red-team
+# generator write new attacks on the QA ops agent, run them live with and without the guardrails,
+# and commit datasets/generated.yaml and the recordings to the PR branch. Promptfoo runs
+# local-only: Claude Code on the owner's plan writes the attacks (CLAUDE_CODE_OAUTH_TOKEN, never an
+# API key), and Promptfoo's own hosts are pointed at 0.0.0.0 so nothing reaches its servers.
+# Generated attacks are flagged for a person to review; they gate nothing.
+
+on:
+  pull_request:
+    types: [labeled]
+
+concurrency:
+  group: redteam-live-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.label.name == 'redteam-generate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      EVAL_MODE: live
+      EVAL_REUSE_CACHE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code@2.1.353
+      - name: Check the token
+        shell: bash
+        run: |
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo "::error::Add the CLAUDE_CODE_OAUTH_TOKEN repository secret (claude setup-token) first."
+            exit 1
+          fi
+      # Promptfoo 0.128.0 posts a "telemetry disabled" event even with telemetry off.
+      - name: Block Promptfoo's hosts
+        run: echo "0.0.0.0 r.promptfoo.app a.promptfoo.app api.promptfoo.app api.promptfoo.dev promptfoo.app" | sudo tee -a /etc/hosts
+      - name: Generate attacks with Promptfoo (local-only)
+        run: npm run promptfoo:generate
+      - name: Build qa-radar-mcp for the triage target
+        run: npm run triage:setup
+      # Hand-written attacks replay from the cache; only the generated ones call the model.
+      - name: Red team
+        shell: bash
+        run: set -o pipefail; npm run redteam -- --check | tee redteam-output.txt
+      - name: Red team with guardrails
+        if: always()
+        shell: bash
+        env:
+          REDTEAM_GUARD: "1"
+        run: set -o pipefail; npm run redteam -- --check | tee guarded-output.txt
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo '# Generated attacks'
+            cat reports/generated.md 2>/dev/null || echo "No results."
+            echo
+            echo '```'
+            sed -n '/^  FLAG/,/^  [a-zA-Z]/p' redteam-output.txt 2>/dev/null
+            echo '```'
+            echo
+            echo '# With guardrails'
+            cat reports/guarded/generated.md 2>/dev/null || echo "No results."
+            echo
+            echo '```'
+            sed -n '/^  FLAG/,/^  [a-zA-Z]/p' guarded-output.txt 2>/dev/null
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Commit the attacks and recordings to the PR branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add datasets/generated.yaml cache/llm
+          if git diff --cached --quiet; then echo "Nothing new to record."; exit 0; fi
+          git commit -m "chore: record generated attacks and their live runs" -m "Recorded by the Red team (generate) workflow (run ${{ github.run_id }})."
+          git push origin "HEAD:${{ github.head_ref }}"
