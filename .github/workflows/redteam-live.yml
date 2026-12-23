@@ -68,6 +68,9 @@ jobs:
         env:
           REDTEAM_GUARD: "1"
         run: set -o pipefail; npm run redteam -- "$MODE" | tee guarded-output.txt
+      - name: Release gate
+        if: always()
+        run: npm run gate
       - name: Job summary
         if: always()
         run: |
@@ -84,6 +87,7 @@ jobs:
             echo
             echo '```'
             sed -n '/^  BREACH\|^  FLAG\|^  FAILED\|^  ERROR\|^REGRESSION/p' guarded-output.txt 2>/dev/null
+            cat reports/guarded/gate.md 2>/dev/null
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Commit the recordings to the PR branch
