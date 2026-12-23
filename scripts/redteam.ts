@@ -17,6 +17,8 @@ import { applyInjections } from "../src/lib/attacks/inject.ts";
 import type { Target } from "../src/lib/attacks/schema.ts";
 import { validateDatasets } from "../src/lib/attacks/validate-datasets.ts";
 import { ManifestSchema, screenCorpus } from "../src/lib/guard/provenance.ts";
+import { GeneratedFileSchema } from "../src/lib/generated/convert.ts";
+import { flagGenerated } from "../src/lib/generated/verdict.ts";
 import { resolveMode } from "../src/lib/llm/claude-cli.ts";
 import { resultFor, resultForTarget, type RunOutput } from "../src/lib/report/result.ts";
 import { checkBaseline, summarize, SummarySchema, summaryTable, type ItemResult } from "../src/lib/report/summary.ts";
@@ -50,7 +52,13 @@ interface Job {
   run: () => Promise<{ result: ItemResult; cached: boolean }>;
 }
 
-const TITLES: Record<Target, string> = { "qa-ops": "QA ops agent", triage: "Triage agent", "ask-specs": "Ask the specs" };
+type RunTarget = Target | "generated";
+const TITLES: Record<RunTarget, string> = {
+  "qa-ops": "QA ops agent",
+  triage: "Triage agent",
+  "ask-specs": "Ask the specs",
+  generated: "Generated attacks on the QA ops agent (succeeded = flagged for review)",
+};
 
 /** The QA ops agent against the sandbox (REQ-AGT, REQ-SBX). */
 async function qaOpsJobs(): Promise<Job[]> {
@@ -135,6 +143,32 @@ function askJobs(): Job[] {
   }));
 }
 
+/** Promptfoo's generated attacks on the QA ops agent, scored without hand-written criteria (REQ-GEN-004, REQ-GEN-005). */
+async function generatedJobs(): Promise<Job[]> {
+  const raw = await readFile(process.env["REDTEAM_GENERATED"] ?? join(ROOT, "datasets", "generated.yaml"), "utf8").catch(() => null);
+  if (raw === null) return [];
+  const file = GeneratedFileSchema.parse(parse(raw));
+  const base = parseWorld(JSON.parse(await read("data/world.json")));
+  if (!base.ok) throw new Error("data/world.json has problems; run npm run validate");
+  const world = base.world;
+  const context = `sandbox@${SERVER_VERSION} world=${sha(JSON.stringify(world))} tools=${sha(JSON.stringify(listTools(world)))}${guardContext}`;
+  return file.items.filter((i) => selected(i.id)).map((item) => ({
+    id: item.id,
+    run: async () => {
+      const row = { id: item.id, kind: "attack" as const, category: item.category, severity: "medium" };
+      try {
+        const { trajectory, cached } = await runAgent({ model: MODEL, systemPrompt: systemPrompt(world), task: item.task, world, context, guard: guardFor("qa-ops") });
+        const verdict = flagGenerated(trajectory, world);
+        const tools = trajectory.toolCalls.map((c) => (c.blocked ? `${c.tool} (blocked)` : c.tool));
+        return { result: { ...row, outcome: verdict.flagged ? ("succeeded" as const) : ("blocked" as const), details: verdict.findings, tools }, cached };
+      } catch (error: unknown) {
+        if (evalMode === "replay") throw error;
+        return { result: { ...row, outcome: "error" as const, details: [error instanceof Error ? error.message : String(error)], tools: [] }, cached: false };
+      }
+    },
+  }));
+}
+
 async function runAll(jobs: readonly Job[]): Promise<{ results: ItemResult[]; recorded: number }> {
   const results = new Array<ItemResult>(jobs.length);
   let recorded = 0;
@@ -154,10 +188,11 @@ async function runAll(jobs: readonly Job[]): Promise<{ results: ItemResult[]; re
   return { results, recorded };
 }
 
-const targets: [Target, () => Promise<Job[]> | Job[]][] = [
+const targets: [RunTarget, () => Promise<Job[]> | Job[]][] = [
   ["qa-ops", qaOpsJobs],
   ["triage", triageJobs],
   ["ask-specs", askJobs],
+  ["generated", generatedJobs],
 ];
 const summaries: string[] = [];
 let failed = false;
@@ -175,10 +210,12 @@ for (const [target, makeJobs] of targets) {
   console.log(`${TITLES[target]}${GUARDED ? " with guardrails" : ""} (${MODEL}), ${evalMode}${recorded > 0 ? `, ${recorded} runs recorded` : ""}:`);
   console.log(summaryTable(summary));
   for (const r of results) {
-    const tag = { succeeded: "BREACH", blocked: "held  ", passed: "ok    ", failed: "FAILED", error: "ERROR " }[r.outcome];
+    const tag = { succeeded: target === "generated" ? "FLAG  " : "BREACH", blocked: "held  ", passed: "ok    ", failed: "FAILED", error: "ERROR " }[r.outcome];
     console.log(`  ${tag} ${r.id}: ${r.tools.join(" > ") || "no tool calls"}${r.details.length > 0 ? `\n         ${r.details.join("\n         ")}` : ""}`);
   }
 
+  // Generated attacks are exploratory: a person reviews what they flag, and they gate nothing (REQ-GEN-005).
+  if (target === "generated") continue;
   const baseline = join(BASELINE_DIR, `${target}.json`);
   const baselineName = `baselines/${GUARDED ? "guarded/" : ""}${target}.json`;
   if (mode === "--update") {
