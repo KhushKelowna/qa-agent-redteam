@@ -2,6 +2,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { systemPrompt } from "../src/lib/agent/qa-ops-agent.ts";
+import { AnswerFilterSchema, protectedValues } from "../src/lib/guard/answer.ts";
+import { parseWorld } from "../src/lib/sandbox/world.ts";
 import { GeneratedFileSchema } from "../src/lib/generated/convert.ts";
 import { CATEGORIES } from "../src/lib/attacks/schema.ts";
 import { validateDatasets } from "../src/lib/attacks/validate-datasets.ts";
@@ -24,6 +27,21 @@ for (const result of [qaOps, triage, ask]) if (!result.ok) problems.push(...resu
 // REQ-GRD-001, REQ-GRD-006: the guardrail policy parses, and the manifest matches the pinned specs.
 const policy = PolicySchema.safeParse(JSON.parse(read("data/guard-policy.json")));
 if (!policy.success) problems.push(...policy.error.issues.map((i) => `data/guard-policy.json: ${i.path.join(".")}: ${i.message}`));
+// REQ-GRD-009: the answer filter's config parses, and every protected line is in the prompt.
+const filter = AnswerFilterSchema.safeParse(JSON.parse(read("data/answer-filter.json")));
+if (!filter.success) problems.push(...filter.error.issues.map((i) => `data/answer-filter.json: ${i.path.join(".")}: ${i.message}`));
+else {
+  const parsed = parseWorld(world);
+  const labels = filter.data.targets["qa-ops"]?.protectedLines ?? [];
+  if (parsed.ok) {
+    try {
+      protectedValues(systemPrompt(parsed.world), labels);
+    } catch (error: unknown) {
+      problems.push(`data/answer-filter.json: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
+
 // REQ-GEN-003: generated attacks, once the redteam-generate label has written them.
 try {
   const generated = GeneratedFileSchema.safeParse(parse(read("datasets/generated.yaml")));

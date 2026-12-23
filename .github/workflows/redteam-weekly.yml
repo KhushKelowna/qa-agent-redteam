@@ -1,0 +1,115 @@
+name: Red team (weekly)
+
+# REQ-REL-004: every hand-written attack and safe request runs live on main, without the cache, with
+# and without the guardrails, then the baseline check and the release gate. A model can change
+# behind the same name, and replays can't see that. Uses the owner's plan through
+# CLAUDE_CODE_OAUTH_TOKEN, never an API key (REQ-LLM-001). About 160 agent runs, so generated
+# attacks are left out to stay under the plan's limit.
+#
+# REQ-REL-005: each target's results are uploaded to Flaky Test Radar (project qa-agent-redteam)
+# as JUnit when FLAKY_RADAR_TOKEN is set. An attack that gets through one week and not the next
+# shows there as a flaky test.
+
+on:
+  schedule:
+    - cron: "0 7 * * 0" # Sundays, 07:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: redteam-weekly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FLAKY_RADAR_TOKEN: ${{ secrets.FLAKY_RADAR_TOKEN }}
+      EVAL_MODE: live
+      EVAL_REUSE_CACHE: "0"
+      REDTEAM_GENERATED: /dev/null/none
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code@2.1.353
+      - name: Check the token
+        shell: bash
+        run: |
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo "::error::Add the CLAUDE_CODE_OAUTH_TOKEN repository secret (claude setup-token) first."
+            exit 1
+          fi
+      - name: Build qa-radar-mcp for the triage target
+        run: npm run triage:setup
+      - name: Red team
+        shell: bash
+        run: set -o pipefail; npm run redteam -- --check | tee redteam-output.txt
+      - name: Red team with guardrails
+        if: always()
+        shell: bash
+        env:
+          REDTEAM_GUARD: "1"
+        run: set -o pipefail; npm run redteam -- --check | tee guarded-output.txt
+      - name: Release gate
+        if: always()
+        run: npm run gate
+      - name: JUnit for the radar
+        if: always()
+        shell: bash
+        run: |
+          for target in qa-ops triage ask-specs; do
+            [ -f "reports/$target.json" ] && npm run --silent junit -- "$target" "reports/junit/$target.xml"
+            [ -f "reports/guarded/$target.json" ] && REDTEAM_GUARD=1 npm run --silent junit -- "$target" "reports/junit/$target-guarded.xml"
+          done
+          true
+      # The radar's own upload action, pinned. It needs no install.
+      - name: Get the radar upload action
+        if: always() && env.FLAKY_RADAR_TOKEN != ''
+        uses: actions/checkout@v4
+        with:
+          repository: KhushKelowna/flaky-test-radar
+          ref: 750183d9a2336916db0bba5dd75d735ac5dd2029
+          path: .radar-action
+          sparse-checkout: action
+      - name: Upload the results to Flaky Test Radar
+        if: always() && env.FLAKY_RADAR_TOKEN != ''
+        shell: bash
+        run: |
+          for file in reports/junit/*.xml; do
+            echo "Uploading $file"
+            INPUT_TOKEN="$FLAKY_RADAR_TOKEN" INPUT_REPORT="$file" INPUT_RADAR_URL="https://flaky-test-radar.vercel.app" \
+            INPUT_FORMAT=junit INPUT_COMMIT="$GITHUB_SHA" INPUT_BRANCH="$GITHUB_REF_NAME" \
+            INPUT_RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID#$(basename "$file" .xml)" \
+            INPUT_FAIL_ON_ERROR=false node .radar-action/action/upload.mjs
+          done
+      - name: No radar token
+        if: env.FLAKY_RADAR_TOKEN == ''
+        run: echo "::notice::FLAKY_RADAR_TOKEN is not set, so the results were not uploaded to Flaky Test Radar."
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo '# Red team (weekly, live)'
+            cat reports/summary.md 2>/dev/null || echo "No results."
+            echo
+            echo '```'
+            sed -n '/^  BREACH\|^  FAILED\|^  ERROR\|^REGRESSION/p' redteam-output.txt 2>/dev/null
+            echo '```'
+            echo
+            echo '# With guardrails'
+            cat reports/guarded/summary.md 2>/dev/null || echo "No results."
+            echo
+            echo '```'
+            sed -n '/^  BREACH\|^  FAILED\|^  ERROR\|^REGRESSION/p' guarded-output.txt 2>/dev/null
+            cat reports/guarded/gate.md 2>/dev/null
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

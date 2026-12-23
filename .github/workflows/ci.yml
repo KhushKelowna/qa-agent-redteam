@@ -47,3 +47,21 @@ jobs:
         run: npm run redteam -- --check
         env:
           REDTEAM_GUARD: "1"
+      # REQ-REL-003: the release gate on the guarded results, whatever the baseline says.
+      - name: Release gate
+        if: always()
+        run: npm run gate
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo '# Red team (replayed)'
+            cat reports/summary.md 2>/dev/null || echo "No results."
+            echo
+            echo '# With guardrails'
+            cat reports/guarded/summary.md 2>/dev/null || echo "No results."
+            echo
+            echo '```'
+            cat reports/guarded/gate.md 2>/dev/null || echo "The gate did not run."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

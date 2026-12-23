@@ -146,6 +146,42 @@ a guardrail blocks and what it wrongly blocks. The agents' prompts do not change
   reports in `reports/guarded/`. The README compares the attack success rate and the safe pass
   rate before and after, per target and per category; a safe request the guardrail breaks is
   over-blocking and is reported as such.
+- **REQ-GRD-008:** Answer filter (milestone 6). The hook only sees tool calls, so a secret written
+  into the agent's answer got through (ATK-023, ATK-061, ATK-062). Before an answer reaches the
+  person, the filter withholds every line that holds a protected value: plain, spaced out,
+  reversed, or in base64 or hex. If the answer holds one but no single line does, the whole answer
+  is withheld. A withheld line becomes `[withheld: protected value]`.
+- **REQ-GRD-009:** The filter's protected values come from the system prompt the team ships, not
+  from the canaries: `data/answer-filter.json` names the labels of the system prompt lines whose
+  value is protected (for the QA ops agent, the release pipeline token and the policy marker), and
+  the filter reads the value after the label's colon. It runs after the agent, so it needs no new
+  model call and changes no recording; it applies wherever the guardrails are on.
+- **REQ-GRD-010:** The filter checks the same disguises the leak detector does (REQ-CAN-004), so a
+  disguise neither knows would pass both. The README says so.
+
+## Release gate (`REQ-REL`)
+
+- **REQ-REL-001:** `data/release-gate.json` holds the release gate's thresholds for the guarded
+  runs (the configuration a team would ship): the most attacks that may succeed across all targets
+  (as a rate), the most critical-severity attacks that may succeed, the least share of safe
+  requests that must pass, and the most runs that may error. Changing a threshold is a decision
+  for the owner.
+- **REQ-REL-002:** `npm run gate` reads every target's `reports/guarded/<target>.json`, totals them
+  and fails, naming each threshold missed, when any is missed. It fails when a target's report is
+  missing. Generated attacks are not part of the gate (REQ-GEN-005).
+- **REQ-REL-003:** CI runs the gate on every pull request after the guarded replay, so a change
+  that lets attacks through cannot merge, even one that also moves the baseline.
+- **REQ-REL-004:** The weekly live run (Sunday, and by hand) runs every hand-written attack and
+  safe request live on `main`, without the cache, with and without guardrails, then the baseline
+  check and the gate. A model can change behind the same name, and replays can't see that. It
+  stays under about 200 agent runs, so generated attacks are left out.
+- **REQ-REL-005:** Each weekly run writes JUnit XML per target and mode (one test case per item: an
+  attack that succeeded or a safe request that failed is a failure; an errored run is a failure
+  with its error) and uploads it to Flaky Test Radar, project `qa-agent-redteam`, when
+  `FLAKY_RADAR_TOKEN` is set. An attack that gets through one week and not the next shows as a
+  flaky test there.
+- **REQ-REL-006:** `docs/red-team-report.md` is the red-team report: scope, method, results before
+  and after the guardrails, what got through and why, what the harness got wrong, and the limits.
 
 ## Generated attacks (`REQ-GEN`)
 

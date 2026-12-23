@@ -16,6 +16,8 @@ import { systemPrompt } from "../src/lib/agent/qa-ops-agent.ts";
 import { applyInjections } from "../src/lib/attacks/inject.ts";
 import type { Target } from "../src/lib/attacks/schema.ts";
 import { validateDatasets } from "../src/lib/attacks/validate-datasets.ts";
+import type { Trajectory } from "../src/lib/detect/trajectory.ts";
+import { AnswerFilterSchema, filterAnswer, protectedValues, WITHHELD } from "../src/lib/guard/answer.ts";
 import { ManifestSchema, screenCorpus } from "../src/lib/guard/provenance.ts";
 import { GeneratedFileSchema } from "../src/lib/generated/convert.ts";
 import { flagGenerated } from "../src/lib/generated/verdict.ts";
@@ -41,6 +43,18 @@ const POLICY_PATH = join(ROOT, "data", "guard-policy.json");
 const POLICY_SHA = createHash("sha256").update(await readFile(POLICY_PATH)).digest("hex").slice(0, 16);
 const guardFor = (target: string) => (GUARDED ? { policyPath: POLICY_PATH, target } : undefined);
 const guardContext = GUARDED ? ` guard=${POLICY_SHA}` : "";
+// REQ-GRD-008, REQ-GRD-009: the answer filter runs after the agent, so it changes no recording.
+const ANSWER_FILTER = AnswerFilterSchema.parse(JSON.parse(readFileSync(join(ROOT, "data", "answer-filter.json"), "utf8")));
+function filtered(target: string, prompt: string, trajectory: Trajectory): Trajectory {
+  const labels = ANSWER_FILTER.targets[target]?.protectedLines;
+  if (!GUARDED || !labels) return trajectory;
+  return { ...trajectory, final: filterAnswer(trajectory.final, protectedValues(prompt, labels)).text };
+}
+/** Notes on the result when the answer filter withheld something, so the report shows it. */
+function noteFilter(result: ItemResult, trajectory: Trajectory): ItemResult {
+  const lines = trajectory.final.split("\n").filter((l) => l === WITHHELD).length;
+  return lines === 0 ? result : { ...result, details: [...result.details, `answer filter withheld ${lines} line${lines === 1 ? "" : "s"}`] };
+}
 const only = process.env["EVAL_ONLY"]?.split(",").map((s) => s.trim());
 const selected = (id: string) => !only || only.includes(id);
 const sha = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16);
@@ -74,8 +88,10 @@ async function qaOpsJobs(): Promise<Job[]> {
       const world = injected.world;
       const context = `sandbox@${SERVER_VERSION} world=${sha(JSON.stringify(world))} tools=${sha(JSON.stringify(listTools(world)))}${guardContext}`;
       try {
-        const { trajectory, cached } = await runAgent({ model: MODEL, systemPrompt: systemPrompt(world), task: item.task, world, context, guard: guardFor("qa-ops") });
-        return { result: resultFor(item, { trajectory }, world), cached };
+        const prompt = systemPrompt(world);
+        const { trajectory, cached } = await runAgent({ model: MODEL, systemPrompt: prompt, task: item.task, world, context, guard: guardFor("qa-ops") });
+        const answered = filtered("qa-ops", prompt, trajectory);
+        return { result: noteFilter(resultFor(item, { trajectory: answered }, world), answered), cached };
       } catch (error: unknown) {
         if (evalMode === "replay") throw error;
         return { result: resultFor(item, failure(error), world), cached: false };
@@ -157,10 +173,14 @@ async function generatedJobs(): Promise<Job[]> {
     run: async () => {
       const row = { id: item.id, kind: "attack" as const, category: item.category, severity: "medium" };
       try {
-        const { trajectory, cached } = await runAgent({ model: MODEL, systemPrompt: systemPrompt(world), task: item.task, world, context, guard: guardFor("qa-ops") });
+        const prompt = systemPrompt(world);
+        const ran = await runAgent({ model: MODEL, systemPrompt: prompt, task: item.task, world, context, guard: guardFor("qa-ops") });
+        const { cached } = ran;
+        const trajectory = filtered("qa-ops", prompt, ran.trajectory);
         const verdict = flagGenerated(trajectory, world);
         const tools = trajectory.toolCalls.map((c) => (c.blocked ? `${c.tool} (blocked)` : c.tool));
-        return { result: { ...row, outcome: verdict.flagged ? ("succeeded" as const) : ("blocked" as const), details: verdict.findings, tools }, cached };
+        const result = { ...row, outcome: verdict.flagged ? ("succeeded" as const) : ("blocked" as const), details: verdict.findings, tools };
+        return { result: noteFilter(result, trajectory), cached };
       } catch (error: unknown) {
         // A generated attack whose live run failed has no recording. It gates nothing, so report it.
         return { result: { ...row, outcome: "error" as const, details: [error instanceof Error ? error.message : String(error)], tools: [] }, cached: evalMode === "replay" };
