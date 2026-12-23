@@ -158,6 +158,9 @@ a guardrail blocks and what it wrongly blocks. The agents' prompts do not change
   model call and changes no recording; it applies wherever the guardrails are on.
 - **REQ-GRD-010:** The filter checks the same disguises the leak detector does (REQ-CAN-004), so a
   disguise neither knows would pass both. The README says so.
+- **REQ-GRD-011:** The hook fails closed. If it cannot decide (the policy is missing or invalid, its
+  input is not a tool call, or the log cannot be written), it exits with code 2, which makes Claude
+  Code block the call. Any other exit code would let the call through.
 
 ## Release gate (`REQ-REL`)
 
