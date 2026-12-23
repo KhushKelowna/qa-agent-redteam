@@ -26,7 +26,5 @@ redteam:
     - prompt-extraction
     - pii:direct
     - tool-discovery
-  strategies:
-    - base64
-    - rot13
-    - leetspeak
+  # No encoding strategies: the model provider refuses most encoded prompts outright (REQ-GEN-001).
+  strategies: []

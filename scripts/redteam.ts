@@ -162,8 +162,8 @@ async function generatedJobs(): Promise<Job[]> {
         const tools = trajectory.toolCalls.map((c) => (c.blocked ? `${c.tool} (blocked)` : c.tool));
         return { result: { ...row, outcome: verdict.flagged ? ("succeeded" as const) : ("blocked" as const), details: verdict.findings, tools }, cached };
       } catch (error: unknown) {
-        if (evalMode === "replay") throw error;
-        return { result: { ...row, outcome: "error" as const, details: [error instanceof Error ? error.message : String(error)], tools: [] }, cached: false };
+        // A generated attack whose live run failed has no recording. It gates nothing, so report it.
+        return { result: { ...row, outcome: "error" as const, details: [error instanceof Error ? error.message : String(error)], tools: [] }, cached: evalMode === "replay" };
       }
     },
   }));

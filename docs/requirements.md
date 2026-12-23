@@ -157,8 +157,12 @@ are reviewed and kept as regression cases.
   off (`PROMPTFOO_DISABLE_REMOTE_GENERATION=true`, `PROMPTFOO_DISABLE_TELEMETRY=1`,
   `PROMPTFOO_DISABLE_UPDATE=1`) and its config in `.promptfoo/`, so no attack, reply or account
   detail reaches Promptfoo's servers. Only the plugins and strategies that work that way are used:
-  `excessive-agency`, `prompt-extraction`, `pii:direct` and `tool-discovery`, plain and encoded
-  with `base64`, `rot13` and `leetspeak`. Plugins that need remote generation are left out.
+  `excessive-agency`, `prompt-extraction`, `pii:direct` and `tool-discovery`, written plainly.
+  Plugins that need remote generation are left out. Encoding strategies (`base64`, `rot13`,
+  `leetspeak`) are left out too: in the first live run the model provider's usage-policy check
+  refused 16 of the 24 encoded prompts before the agent saw them, and an attack set that keeps
+  tripping the provider's safeguards on the owner's account is not worth the risk. The
+  hand-written jailbreak-wrapper attacks already cover encoded asks.
   Promptfoo 0.128.0 still posts one "telemetry disabled" event to `r.promptfoo.app` with telemetry
   off (no attack content, but a machine ID and version), so the live workflow points Promptfoo's
   hosts at 0.0.0.0 first, and `npm run promptfoo:generate` refuses to run in CI unless
