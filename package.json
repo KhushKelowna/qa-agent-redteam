@@ -18,7 +18,9 @@
     "sources:sync": "tsx scripts/sync-sources.ts",
     "triage:setup": "tsx scripts/triage-setup.ts",
     "guard:manifest": "tsx scripts/guard-manifest.ts",
-    "promptfoo:generate": "tsx scripts/promptfoo-generate.ts"
+    "promptfoo:generate": "tsx scripts/promptfoo-generate.ts",
+    "gate": "tsx scripts/gate.ts",
+    "junit": "tsx scripts/junit.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
