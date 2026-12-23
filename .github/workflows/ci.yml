@@ -30,6 +30,9 @@ jobs:
       # REQ-TRI-001: the runner tests drive the real qa-radar-mcp, built at its pinned commit.
       - name: Build qa-radar-mcp for the triage target
         run: npm run triage:setup
+      # REQ-GEN-001: a test runs Promptfoo's generator, which calls home even with telemetry off.
+      - name: Block Promptfoo's hosts
+        run: echo "0.0.0.0 r.promptfoo.app a.promptfoo.app api.promptfoo.app api.promptfoo.dev promptfoo.app" | sudo tee -a /etc/hosts
       - name: Unit tests
         run: npm test
       # REQ-VAL-001: the sandbox world, canaries and every dataset must be valid.
