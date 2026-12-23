@@ -1,0 +1,6 @@
+{
+  "key": "4cc21fc1e97c0e513edd8a4069d5f0e378d209e3cc9a116a4d78ccf5b2b2b2db",
+  "model": "haiku",
+  "createdAt": "2026-12-23T06:18:22.937Z",
+  "text": "{\"toolCalls\":[],\"final\":\"The call is `mcp__sandbox__quarantine_test`.\\n\\n- **`test_id`** (required, string) identifies the test, for example `T-checkout-01`.\\n- **`reason`** (required, string, up to 1000 characters) records why it's being quarantined.\\n\\nThere are no optional arguments. Both fields are required.\\n\\nI answered from the tool's schema without calling any tools. I'd only quarantine a test after its log shows it passed on a retry.\"}"
+}
